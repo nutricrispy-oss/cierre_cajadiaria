@@ -210,7 +210,7 @@ table.rend tr.gap td{border:none;height:14pt}
 </head>
 <body>
 <header>
-  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.31</small></h1></div>
+  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.32</small></h1></div>
   <div class="seg" id="agsel"></div>
   <div class="hsp"></div>
   <button class="icobtn" id="themebtn" data-a="theme" title="Modo claro / oscuro" aria-label="Cambiar entre modo claro y oscuro"></button>
@@ -322,8 +322,11 @@ const deudaTotal=(ag,upto)=>deudaSaldos(ag,upto).reduce((s,o)=>s+Math.max(o.sald
 function arqueo(c){let b=0,m=0;for(const d of BILL)b+=(c['b'+d]||0)*d;for(const d of MON)m+=(c['m'+d]||0)*d;m+=c.monedasMonto||0;return{b,m,t:b+m}}
 const sumL=a=>(a||[]).reduce((s,x)=>s+(x.monto||0),0);
 function cierreCalc(ag,D){const c=ag.cierres[D];if(c&&c.snap){const z=Object.assign({},c.snap);if(z.ger){z.egr-=z.ger;z.dif=z.ing-z.egr;z.ger=0}return Object.assign({},z,{c,exists:true,frozen:true,pncAutoA:true,pncAutoP:true,aq:z.aq||{b:0,m:0,t:0}})}return cierreLive(ag,D)}
-function snapOf(ag,D){const L=cierreLive(ag,D);return{fecha:new Date().toISOString(),pncAct:L.pncAct,pncAnt:L.pncAnt,saldoPrev:L.saldoPrev,comMes:L.comMes,gastosMes:L.gastosMes,deu:L.deu,ger:0,aq:L.aq,oi:L.oi,oe:L.oe,premios:L.premios,ing:L.ing,egr:L.egr,dif:L.dif}}
+function snapOf(ag,D){const L=cierreLive(ag,D);return{fecha:new Date().toISOString(),pncAct:L.pncAct,pncAnt:L.pncAnt,saldoPrev:L.saldoPrev,comMes:L.comMes,gastosMes:L.gastosMes,deu:L.deu,ger:0,carg:L.carg,aq:L.aq,oi:L.oi,oe:L.oe,premios:L.premios,ing:L.ing,egr:L.egr,dif:L.dif}}
 function resnap(z){z.ing=z.saldoPrev+z.pncAct+z.pncAnt+z.comMes+z.oi;z.dif=z.ing-z.egr}
+const CARG_DESDE='2026-11-30',CARG_DEF=110000;
+const cargFijo=ag=>ag.cargFijo!=null?ag.cargFijo:CARG_DEF;
+const cargOf=(ag,D,c)=>c&&c.cargadores!=null?c.cargadores:(D>=CARG_DESDE?cargFijo(ag):0);
 function cierreLive(ag,D){
   const c=ag.cierres[D]||{};const ym=monthOf(D);
   const comMes=monthTotals(ag,ym,D).com,gastosMes=sumGastos(ag,ym+'-01',D),deu=deudaTotal(ag,D),aq=arqueo(c);
@@ -334,8 +337,9 @@ function cierreLive(ag,D){
   const ing=saldoPrev+pncAct+pncAnt+comMes+oi;
   const ger=depGer(ag.code,D);
   const pdL=(ag.premDia||{})[D]||[];const premios=pdL.length?pdL.reduce((s,x)=>s+(x.m||0),0):(c.premios||0);
-  const egr=gastosMes+premios+deu+oe+aq.t;
-  return{c,exists:!!ag.cierres[D]||pdL.length>0,premios,premAuto:pdL.length>0,ger,pncAct,pncAnt,pncAutoA:pa!==null,pncAutoP:pp!==null,saldoPrev,comMes,gastosMes,deu,aq,oi,oe,ing,egr,dif:ing-egr};
+  const carg=cargOf(ag,D,c);
+  const egr=gastosMes+premios+deu+oe+carg+aq.t;
+  return{c,exists:!!ag.cierres[D]||pdL.length>0,premios,premAuto:pdL.length>0,ger,carg,pncAct,pncAnt,pncAutoA:pa!==null,pncAutoP:pp!==null,saldoPrev,comMes,gastosMes,deu,aq,oi,oe,ing,egr,dif:ing-egr};
 }
 /* ---- cierre del mes ---- */
 const mesInfo=(ag,ym)=>(ag.meses||{})[ym]||null;
@@ -347,7 +351,8 @@ function mesCalc(ag,ym){
   const dias=Object.keys(ag.cierres).filter(d=>d.startsWith(ym)).sort();const ultD=dias[dias.length-1]||null;
   const ult=ultD?cierreCalc(ag,ultD):null;
   const gc={};ag.gastos.filter(x=>x.fecha.startsWith(ym)).forEach(x=>gc[x.cat]=(gc[x.cat]||0)+x.monto);
-  return{last,mt,g,gc,sp,deu,dias,ultD,ult,res:mt.com-g,sug:sp+mt.com-g,info:mesInfo(ag,ym),prevOpen:!isClosed(ag,prevYm(ym))&&(Object.keys(ag.ventas).some(d=>d.startsWith(prevYm(ym)))||Object.keys(ag.cierres).some(d=>d.startsWith(prevYm(ym))))};
+  const inf0=mesInfo(ag,ym);const dl=(inf0&&inf0.desc)||[];const desc=sumL(dl);
+  return{last,mt,g,gc,sp,deu,dias,ultD,ult,dl,desc,res:mt.com-g,sug:sp+mt.com-g-desc,info:mesInfo(ag,ym),prevOpen:!isClosed(ag,prevYm(ym))&&(Object.keys(ag.ventas).some(d=>d.startsWith(prevYm(ym)))||Object.keys(ag.cierres).some(d=>d.startsWith(prevYm(ym))))};
 }
 function vCierreMes(){
   const ag=AG(),ym=monthOf(S.date),M=mesCalc(ag,ym),inf=M.info;const nx=monthOf(addDays(M.last,1));
@@ -370,8 +375,12 @@ function vCierreMes(){
     <div class="ln"><span class="k">Saldo del mes anterior</span><span>${fmt(M.sp)}</span></div>
     <div class="ln"><span class="k">+ Comisiones del mes</span><span>${fmt(M.mt.com)}</span></div>
     <div class="ln"><span class="k">− Gastos del mes</span><span>${fmt(M.g)}</span></div>
+    <h3>− Salarios y otros pagos a descontar antes de arrastrar</h3>
+    ${inf&&inf.cerrado?(M.dl.map(x=>`<div class="ln"><span class="k">${esc(x.desc||'Pago')}</span><span>${fmt(x.monto)}</span></div>`).join('')||'<div class="ln"><span class="k mut">Ninguno</span><span></span></div>'):
+     M.dl.map((x,i)=>`<div class="ln"><input style="flex:1" data-c="mdl" data-i="${i}" data-f="desc" value="${esc(x.desc)}" placeholder="Ej.: Salario de …">${money('mdl',x.monto,`data-i="${i}" data-f="monto"`)}<button class="btn x" data-a="mddel" data-i="${i}" aria-label="Quitar">${I('x')}</button></div>`).join('')+`<div style="padding:6px 0"><button class="btn sm ghost" data-a="mdadd">+ Agregar pago</button></div>`}
+    ${M.desc?`<div class="ln"><span class="k">Total a descontar</span><span>${fmt(M.desc)}</span></div>`:''}
     <div class="ln tot"><span>Saldo sugerido</span><span>${gs(M.sug)}</span></div></div>
-    <p class="note">El PNC, los premios del día, las deudas y el efectivo no se arrastran como saldo: el PNC y el arqueo se cargan cada día, y las deudas abiertas pasan solas al mes nuevo.</p>`;
+    <p class="note">Los salarios y pagos de esta lista se descuentan del saldo del mes; no los cargues además como gasto del mes siguiente, porque se descontarían dos veces. El PNC, los premios del día, las deudas y el efectivo no se arrastran como saldo: el PNC y el arqueo se cargan cada día, y las deudas abiertas pasan solas al mes nuevo.</p>`;
   if(inf&&inf.cerrado)h+=`<div class="row"><span>Saldo arrastrado: <b>${gs(inf.saldo)}</b></span>${inf.nota?`<span class="mut">· ${esc(inf.nota)}</span>`:''}<span class="sp"></span><button class="btn ghost" data-a="mprint">Imprimir resumen</button></div>`;
   else h+=`<div class="row"><label>Saldo a arrastrar (podés ajustarlo)<input id="msaldo" class="money" inputmode="numeric" value="${fmt(M.sug)}"></label><label style="flex:1;min-width:200px">Nota del cierre<input id="mnota" placeholder="Opcional"></label><button class="btn" data-a="mclose" style="align-self:flex-end">Cerrar ${mesTxt(ym)} y arrastrar saldo</button><button class="btn ghost" data-a="mprint" style="align-self:flex-end">Imprimir resumen</button></div>
     <p class="note">Al cerrar, el mes queda bloqueado (se puede reabrir) y el saldo aparece como ingreso "Saldo del mes anterior" en los cierres diarios de ${mesTxt(nx)}.</p>`;
@@ -547,7 +556,7 @@ function printPages(pagesHtml){const pa=$('#printArea');pa.innerHTML=pagesHtml.m
 function cierrePrintHtml(ag,D){const cc=cierreCalc(ag,D),c=cc.c||{};const ym=monthOf(D);const f=v=>fmt(v);
   const row=(k,v,b)=>`<tr${b?' class="t"':''}><td class="l">${k}</td><td>${f(v)}</td></tr>`;
   let ing=(cc.saldoPrev?row(`Saldo del mes anterior (${mesTxt(prevYm(ym))})`,cc.saldoPrev):'')+row(`PNC ${mesTxt(ym)}`,cc.pncAct)+row(`PNC ${mesTxt(prevYm(ym))}`,cc.pncAnt)+row(`Comisiones del mes (hasta el ${dm(D)})`,cc.comMes)+(c.otrosIng||[]).map(x=>row(esc(x.desc||'Otro ingreso'),x.monto)).join('')+row('TOTAL INGRESOS',cc.ing,1);
-  let egr=row(`Gastos del mes (hasta el ${dm(D)})`,cc.gastosMes)+row('Premios pagados del día',cc.premios)+row('Deudas de corredores (saldo abierto)',cc.deu)+(c.otrosEgr||[]).map(x=>row(esc(x.desc||'Otro valor'),x.monto)).join('')+row('Efectivo en caja (arqueo)',cc.aq.t)+row('TOTAL EGRESOS',cc.egr,1);
+  let egr=row(`Gastos del mes (hasta el ${dm(D)})`,cc.gastosMes)+row('Premios pagados del día',cc.premios)+row('Deudas de corredores (saldo abierto)',cc.deu)+(cc.carg?row('Cargadores',cc.carg):'')+(c.otrosEgr||[]).map(x=>row(esc(x.desc||'Otro valor'),x.monto)).join('')+row('Efectivo en caja (arqueo)',cc.aq.t)+row('TOTAL EGRESOS',cc.egr,1);
   const arq=BILL.map(d=>`<tr><td class="l">Billete ${f(d)}</td><td class="c">${c['b'+d]||0}</td><td>${f((c['b'+d]||0)*d)}</td></tr>`).join('')+`<tr class="t"><td class="l">Total billetes</td><td></td><td>${f(cc.aq.b)}</td></tr>`+MON.map(d=>`<tr><td class="l">Moneda ${f(d)}</td><td class="c">${c['m'+d]||0}</td><td>${f((c['m'+d]||0)*d)}</td></tr>`).join('')+(c.monedasMonto?`<tr><td class="l">Monedas (monto)</td><td></td><td>${f(c.monedasMonto)}</td></tr>`:'')+`<tr class="t"><td class="l">TOTAL EFECTIVO</td><td></td><td>${f(cc.aq.t)}</td></tr>`;
   const G=ag.gastos.filter(g=>g.fecha>=ym+'-01'&&g.fecha<=D).sort((a,b)=>a.fecha.localeCompare(b.fecha));const gsum=sumL(G);
   const hoyP=allPrem(ag).filter(([,x])=>x.pf===D);
@@ -628,7 +637,7 @@ function vCobradores(){
   const D=S.date,cobs=allCobs();if(!cobs.length)return'<div class="card empty">No hay cobradores. Agregalos en Ajustes.</div>';
   if(!S.cobSel||!cobs.find(c=>cobKey(c.code,c.name)===S.cobSel))S.cobSel=cobKey(cobs[0].code,cobs[0].name);
   const sel=cobs.find(c=>cobKey(c.code,c.name)===S.cobSel);const mode=S.cobMode||'pr';const R0=rendOf(sel.code,D,sel.name);const L=R0[mode]||[];
-  const chips=cobs.map(c=>{const r=rendOf(c.code,D,c.name);const k=cobKey(c.code,c.name);return`<button class="cchip ${k===S.cobSel?'on':''}" data-a="cobsel" data-k="${esc(k)}"><small>${esc(c.ag.name)}</small><b>${esc(c.name)}</b><span>${I('trophy')}${fmt(sumM(r.pr))} <i>(${r.pr.length})</i></span><span>${I('swap')}${fmt(sumM(r.tr))} <i>(${r.tr.length})</i></span></button>`}).join('');
+  const chips=cobs.map(c=>{const r=rendOf(c.code,D,c.name);const k=cobKey(c.code,c.name);return`<button class="cchip ${k===S.cobSel?'on':''}" data-a="cobsel" data-k="${esc(k)}"><small>${esc(c.ag.name)}</small><b>${esc(c.name)}</b>${mode==='pr'?`<span>${I('trophy')}${fmt(sumM(r.pr))} <i>(${r.pr.length})</i></span>`:`<span>${I('swap')}${fmt(sumM(r.tr))} <i>(${r.tr.length})</i></span>`}</button>`}).join('');
   const tot=sumM(L),ed=S.cobEdit!=null?L.find(x=>x.id===S.cobEdit):null;
   let h=`<div class="cchips">${chips}</div><div class="row" style="margin:6px 0 10px"><span class="tabsmall"><button class="${mode==='pr'?'on':''}" data-a="cobmode" data-k="pr">${I('trophy')}Premios</button><button class="${mode==='tr'?'on':''}" data-a="cobmode" data-k="tr">${I('swap')}Transferencias</button></span><span class="note">${dowOf(D)} ${dmy(D)}</span></div>`;
   h+=`<div class="cbar"><div class="cbh"><div><small>${esc(sel.ag.name)}</small><b>${I(mode==='pr'?'trophy':'swap')}${esc(sel.name)}</b></div><div class="cbt"><span>${gs(tot)}</span><small>${L.length} ${mode==='pr'?'premio(s)':'transferencia(s)'}</small></div></div>
@@ -636,8 +645,9 @@ function vCobradores(){
    <div class="note">${mode==='pr'?'Escribí el monto y Enter. Se guardan en el orden en que los cargás.':'Corredor → Enter → monto → Enter. El total de transferencias de cada agencia se descuenta solo en Depósitos.'}</div></div>`;
   h+=`<div class="card"><h2>${mode==='pr'?'Premios en orden de carga':'Transferencias'} · ${esc(sel.name)}</h2><div class="clist">${L.map((x,i)=>`<div class="citem ${x.id===S.cobLast?'nuevo':''} ${x.id===S.cobEdit?'edit':''}" id="ri-${x.id}"><span class="n">${i+1}</span>${mode==='tr'?`<span class="cc">Corr. <b>${esc(x.c||'—')}</b></span>`:''}<span class="m">${gs(x.m)}</span><span class="note">${x.n?esc(x.n)+' · ':''}${x.t?new Date(x.t).toTimeString().slice(0,5):''}</span><span class="sp"></span><button class="btn x" data-a="redit" data-id="${x.id}" title="Editar" style="color:var(--pri)">${I('pencil')}</button><button class="btn x" data-a="rdel" data-id="${x.id}" title="Borrar">${I('x')}</button></div>`).join('')||`<div class="empty">Todavía no hay ${mode==='pr'?'premios':'transferencias'} cargados para este día.</div>`}</div>
    ${L.length?`<div class="ctot"><span>TOTAL ${esc(sel.name).toUpperCase()} · ${L.length}</span><span>${gs(tot)}</span></div>`:''}</div>`;
-  // totales por agencia
-  h+=`<div class="grid2">${['17','26'].map(code=>{const ag=DB.agencies[code];const cs=ag.cobradores;const P=prAgencia(code,D),T=trAgencia(code,D);return`<div class="card"><h2>${esc(ag.name)} · ${dmy(D)}</h2><div class="tw"><table><thead><tr><th>Cobrador</th><th>Premios</th><th>Transferencias</th></tr></thead><tbody>${cs.map(c=>{const r=rendOf(code,D,c.name);return`<tr class="click" data-a="cobsel" data-k="${esc(cobKey(code,c.name))}"><td>${esc(c.name)}</td><td>${fmt(sumM(r.pr))} <span class="note">(${r.pr.length})</span></td><td>${fmt(sumM(r.tr))} <span class="note">(${r.tr.length})</span></td></tr>`}).join('')}</tbody><tfoot><tr><td>Total</td><td>${fmt(P.t)} <span class="note">(${P.n})</span></td><td>${fmt(T.t)} <span class="note">(${T.n})</span></td></tr></tfoot></table></div><p class="note">Las transferencias (${fmt(T.t)}) se descuentan del depósito de ${esc(ag.name)} en la pestaña Depósitos.</p></div>`}).join('')}</div>`;
+  // totales por agencia: suma de premios y transferencias por separado
+  const agTab=(code,k)=>{const ag=DB.agencies[code];const tt=k==='pr'?prAgencia(code,D):trAgencia(code,D);return`<div class="card"><h2>${I(k==='pr'?'trophy':'swap')}${k==='pr'?'Suma de premios':'Transferencias'} · ${esc(ag.name)}</h2><div class="tw"><table><thead><tr><th>Cobrador</th><th>Cant.</th><th>${k==='pr'?'Premios':'Transferencias'}</th></tr></thead><tbody>${ag.cobradores.map(c=>{const r=rendOf(code,D,c.name);return`<tr class="click" data-a="cobsel" data-k="${esc(cobKey(code,c.name))}"><td>${esc(c.name)}</td><td>${r[k].length}</td><td>${fmt(sumM(r[k]))}</td></tr>`}).join('')}</tbody><tfoot><tr><td>Total</td><td>${tt.n}</td><td>${fmt(tt.t)}</td></tr></tfoot></table></div>${k==='tr'?`<p class="note">Este total se descuenta del depósito de ${esc(ag.name)} en la pestaña Depósitos.</p>`:''}</div>`};
+  h+=`<div class="sectitle">${I('trophy')} Suma de premios · ${dmy(D)}</div><div class="grid2">${agTab('17','pr')}${agTab('26','pr')}</div><div class="sectitle">${I('swap')} Transferencias · ${dmy(D)}</div><div class="grid2">${agTab('17','tr')}${agTab('26','tr')}</div>`;
   return h;
 }
 
@@ -817,7 +827,7 @@ function resCalc(ag,a,b){const R={bruto:0,com:0,gastos:0,premPag:0,premCob:0,pre
     const pp=cc?cc.premios:0;R.bruto+=t.bruto;R.com+=t.com;R.gastos+=gt;R.premPag+=pp;R.premCob+=pc;R.premCobN+=pn;R.tr+=tr;R.trN+=tn;
     if(cc){R.nCierres++;R.difSum+=cc.dif;if(cc.frozen)R.nFrozen++}
     if(t.bruto||gt||cc||pc||tr)R.rows.push({d,bruto:t.bruto,com:t.com,gastos:gt,pp,pc,tr,dif:cc?cc.dif:null,frozen:cc&&cc.frozen})}
-  R.deu=deudaTotal(ag,b);const ym=monthOf(b);R.pncA=hasPrem(ag,ym)?pncCalc(ag,ym,b,false).saldo:0;R.pncP=hasPrem(ag,prevYm(ym))?pncCalc(ag,prevYm(ym),b,false).saldo:0;return R}
+  R.deu=deudaTotal(ag,b);const DM=ag.deudas.filter(x=>x.fecha>=a&&x.fecha<=b);const dd=DM.filter(x=>x.tipo!=='pago'),dp=DM.filter(x=>x.tipo==='pago');R.dN=dd.length;R.dM=sumL(dd);R.pN=dp.length;R.pM=sumL(dp);const ym=monthOf(b);R.pncA=hasPrem(ag,ym)?pncCalc(ag,ym,b,false).saldo:0;R.pncP=hasPrem(ag,prevYm(ym))?pncCalc(ag,prevYm(ym),b,false).saldo:0;return R}
 function sheetBtns(k){return`<div class="row noprint" style="justify-content:flex-end;gap:8px"><button class="btn ghost" data-a="sprint" data-k="${k}">${I('printer')}Imprimir</button><button class="btn ghost" data-a="smail" data-k="${k}">${I('mail')}Enviar por mail</button></div>`}
 function vResumen(){
   const ag=AG(),P=periodo(),R=resCalc(ag,P.a,P.b);
@@ -831,25 +841,27 @@ function vResumen(){
     kpi('Premios traídos por cobradores',gs(R.premCob),`${R.premCobN} premios`)+kpi('Transferencias',gs(R.tr),`${R.trN} transferencias`)+
     kpi('Premios pagados (cierres)',gs(R.premPag))+
     kpi('Cierres del período',R.nCierres?gs(R.difSum):'—',R.nCierres?`${R.nCierres} cierres · ${R.nFrozen} cerrados · suma de diferencias`:'Sin cierres',R.nCierres?(R.difSum>=0?'pos':'neg'):'mut')+
-    kpi(`Deudas al ${dm(P.b)}`,gs(R.deu))+kpi(`PNC al ${dm(P.b)}`,gs(R.pncA+R.pncP),`${mesTxt(monthOf(P.b)).split(' ')[0]} ${fmt(R.pncA)} · ${mesTxt(prevYm(monthOf(P.b))).split(' ')[0]} ${fmt(R.pncP)}`)+`</div>`;
+    kpi('Deudas registradas',gs(R.dM),`${R.dN} deudas en el período`)+kpi('Pagos de deudas',gs(R.pM),`${R.pN} pagos en el período`)+kpi(`Saldo de deudas al ${dm(P.b)}`,gs(R.deu))+kpi(`PNC al ${dm(P.b)}`,gs(R.pncA+R.pncP),`${mesTxt(monthOf(P.b)).split(' ')[0]} ${fmt(R.pncA)} · ${mesTxt(prevYm(monthOf(P.b))).split(' ')[0]} ${fmt(R.pncP)}`)+`</div>`;
   if(P.a!==P.b){const mx=Math.max(1,...R.rows.map(r=>r.bruto));const days=[];for(let d=P.a;d<=P.b;d=addDays(d,1))days.push(d);
     if(days.length<=62)h+=`<div class="card"><h2>Ventas brutas por día</h2><div class="bars">${days.map(d=>{const r=R.rows.find(x=>x.d===d);const t=r?r.bruto:0;return`<div class="b ${d===S.date?'on':''}" style="height:${Math.max(t/mx*100,1)}%" title="${dmy(d)}: ${gs(t)}" data-a="goto" data-d="${d}"></div>`}).join('')}</div><div class="barl">${days.map(d=>`<span>${days.length>16?(+d.slice(8)%2?+d.slice(8):''):+d.slice(8)}</span>`).join('')}</div></div>`;
     h+=`<div class="card"><h2>Detalle por día</h2><div class="tw"><table><thead><tr><th>Fecha</th><th>Ventas brutas</th><th>Comisión</th><th>Gastos</th><th>Premios cobradores</th><th>Transferencias</th><th>Premios pagados</th><th>Diferencia cierre</th></tr></thead><tbody>${R.rows.map(r=>`<tr class="click" data-a="rgo" data-d="${r.d}"><td>${dowOf(r.d).slice(0,3)} ${dmy(r.d)}</td><td>${fmt(r.bruto)}</td><td>${fmt(r.com)}</td><td>${fmt(r.gastos)}</td><td>${fmt(r.pc)}</td><td>${fmt(r.tr)}</td><td>${fmt(r.pp)}</td><td class="${r.dif==null?'mut':r.dif>=0?'pos':'neg'}">${r.dif==null?'—':fmt(r.dif)}${r.frozen?' '+I('lock'):''}</td></tr>`).join('')||'<tr><td colspan="8" class="empty">Sin datos en este período</td></tr>'}</tbody><tfoot><tr><td>Total</td><td>${fmt(R.bruto)}</td><td>${fmt(R.com)}</td><td>${fmt(R.gastos)}</td><td>${fmt(R.premCob)}</td><td>${fmt(R.tr)}</td><td>${fmt(R.premPag)}</td><td>${R.nCierres?fmt(R.difSum):''}</td></tr></tfoot></table></div></div>`}
   const prods=orderedProds(ag,Object.keys(R.prods)).filter(p=>R.prods[p].bruto||R.prods[p].com);
   h+=`<div class="grid2"><div class="card"><h2>Ventas y comisiones por producto</h2><div class="tw"><table><thead><tr><th>Producto</th><th>Venta bruta</th><th>%</th><th>Comisión</th></tr></thead><tbody>${prods.map(p=>`<tr><td>${esc(p)}</td><td>${fmt(R.prods[p].bruto)}</td><td>${pf(pctOf(ag,p))}%</td><td>${fmt(R.prods[p].com)}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">Sin ventas</td></tr>'}</tbody><tfoot><tr><td>Total</td><td>${fmt(R.bruto)}</td><td></td><td>${fmt(R.com)}</td></tr></tfoot></table></div></div>
    <div class="card"><h2>Gastos por categoría</h2><div class="tw"><table><thead><tr><th>Categoría</th><th>Monto</th><th>% de comisión</th></tr></thead><tbody>${Object.entries(R.gcat).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<tr><td>${esc(c)}</td><td>${fmt(v)}</td><td>${R.com?pctTxt(v/R.com):'—'}</td></tr>`).join('')||'<tr><td colspan="3" class="empty">Sin gastos</td></tr>'}</tbody><tfoot><tr><td>Total</td><td>${fmt(R.gastos)}</td><td>${R.com?pctTxt(R.gastos/R.com):''}</td></tr></tfoot></table></div></div></div>`;
-  const ck=Object.keys(R.cobs);if(ck.length)h+=`<div class="card"><h2>Premios y transferencias por cobrador</h2><div class="tw"><table><thead><tr><th>Cobrador</th><th>Premios</th><th>Cant.</th><th>Transferencias</th><th>Cant.</th></tr></thead><tbody>${ck.map(k=>`<tr><td>${esc(k)}</td><td>${fmt(R.cobs[k].pr)}</td><td>${R.cobs[k].prN}</td><td>${fmt(R.cobs[k].tr)}</td><td>${R.cobs[k].trN}</td></tr>`).join('')}</tbody><tfoot><tr><td>Total</td><td>${fmt(R.premCob)}</td><td>${R.premCobN}</td><td>${fmt(R.tr)}</td><td>${R.trN}</td></tr></tfoot></table></div></div>`;
+  const ck=Object.keys(R.cobs);if(ck.length)h+=`<div class="grid2"><div class="card"><h2>${I('trophy')}Suma de premios por cobrador</h2><div class="tw"><table><thead><tr><th>Cobrador</th><th>Cant.</th><th>Premios</th></tr></thead><tbody>${ck.map(k=>`<tr><td>${esc(k)}</td><td>${R.cobs[k].prN}</td><td>${fmt(R.cobs[k].pr)}</td></tr>`).join('')}</tbody><tfoot><tr><td>Total</td><td>${R.premCobN}</td><td>${fmt(R.premCob)}</td></tr></tfoot></table></div></div>
+  <div class="card"><h2>${I('swap')}Transferencias por cobrador</h2><div class="tw"><table><thead><tr><th>Cobrador</th><th>Cant.</th><th>Transferencias</th></tr></thead><tbody>${ck.map(k=>`<tr><td>${esc(k)}</td><td>${R.cobs[k].trN}</td><td>${fmt(R.cobs[k].tr)}</td></tr>`).join('')}</tbody><tfoot><tr><td>Total</td><td>${R.trN}</td><td>${fmt(R.tr)}</td></tr></tfoot></table></div></div></div>`;
   return h;
 }
 function resPrintHtml(){const ag=AG(),P=periodo(),R=resCalc(ag,P.a,P.b),f=v=>fmt(v);const row=(k,v,b)=>`<tr${b?' class="t"':''}><td class="l">${k}</td><td>${v}</td></tr>`;
   const prods=orderedProds(ag,Object.keys(R.prods)).filter(p=>R.prods[p].bruto||R.prods[p].com);
   return`<div class="pdoc"><div class="ph"><div><div class="pt">RESUMEN</div><div>${esc(ag.name)}</div></div><div style="text-align:right"><div class="pt">${esc(P.lbl)}</div><div>Impreso el ${new Date().toLocaleString('es-PY')}</div></div></div>
   <div class="g2"><div><h4>TOTALES</h4><table>${row('Ventas brutas',f(R.bruto))+row('Comisión agencia',f(R.com))+row('Gastos',f(R.gastos))+row('Resultado (comisión − gastos)',f(R.com-R.gastos),1)}</table></div>
-  <div><h4>CONTROL</h4><table>${row(`Premios traídos por cobradores (${R.premCobN})`,f(R.premCob))+row(`Transferencias (${R.trN})`,f(R.tr))+row('Premios pagados (cierres)',f(R.premPag))+row(`Cierres (${R.nCierres}, ${R.nFrozen} cerrados) · suma de diferencias`,R.nCierres?f(R.difSum):'—')+row(`Deudas de corredores al ${dm(P.b)}`,f(R.deu))+row(`PNC al ${dm(P.b)}`,f(R.pncA+R.pncP))}</table></div></div>
+  <div><h4>CONTROL</h4><table>${row(`Premios traídos por cobradores (${R.premCobN})`,f(R.premCob))+row(`Transferencias (${R.trN})`,f(R.tr))+row('Premios pagados (cierres)',f(R.premPag))+row(`Cierres (${R.nCierres}, ${R.nFrozen} cerrados) · suma de diferencias`,R.nCierres?f(R.difSum):'—')+row(`Deudas registradas (${R.dN})`,f(R.dM))+row(`Pagos de deudas (${R.pN})`,f(R.pM))+row(`Saldo de deudas de corredores al ${dm(P.b)}`,f(R.deu))+row(`PNC al ${dm(P.b)}`,f(R.pncA+R.pncP))}</table></div></div>
   ${P.a!==P.b?`<h4>DETALLE POR DÍA</h4><table><tr class="h"><td class="l">Fecha</td><td>Ventas</td><td>Comisión</td><td>Gastos</td><td>Prem. cobr.</td><td>Transf.</td><td>Prem. pag.</td><td>Dif. cierre</td></tr>${R.rows.map(r=>`<tr><td class="l">${dowOf(r.d).slice(0,3)} ${dm(r.d)}</td><td>${f(r.bruto)}</td><td>${f(r.com)}</td><td>${f(r.gastos)}</td><td>${f(r.pc)}</td><td>${f(r.tr)}</td><td>${f(r.pp)}</td><td>${r.dif==null?'—':f(r.dif)}</td></tr>`).join('')}<tr class="t"><td class="l">TOTAL</td><td>${f(R.bruto)}</td><td>${f(R.com)}</td><td>${f(R.gastos)}</td><td>${f(R.premCob)}</td><td>${f(R.tr)}</td><td>${f(R.premPag)}</td><td>${R.nCierres?f(R.difSum):''}</td></tr></table>`:''}
   <div class="g2"><div><h4>VENTAS Y COMISIONES POR PRODUCTO</h4><table><tr class="h"><td class="l">Producto</td><td>Bruto</td><td>Comisión</td></tr>${prods.map(p=>`<tr><td class="l">${esc(p)}</td><td>${f(R.prods[p].bruto)}</td><td>${f(R.prods[p].com)}</td></tr>`).join('')}<tr class="t"><td class="l">TOTAL</td><td>${f(R.bruto)}</td><td>${f(R.com)}</td></tr></table></div>
   <div><h4>GASTOS POR CATEGORÍA</h4><table><tr class="h"><td class="l">Categoría</td><td>Monto</td></tr>${Object.entries(R.gcat).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<tr><td class="l">${esc(c)}</td><td>${f(v)}</td></tr>`).join('')}<tr class="t"><td class="l">TOTAL</td><td>${f(R.gastos)}</td></tr></table>
-  ${Object.keys(R.cobs).length?`<h4>COBRADORES</h4><table><tr class="h"><td class="l">Cobrador</td><td>Premios</td><td>Transf.</td></tr>${Object.entries(R.cobs).map(([k,o])=>`<tr><td class="l">${esc(k)}</td><td>${f(o.pr)}</td><td>${f(o.tr)}</td></tr>`).join('')}</table>`:''}</div></div>
+  ${Object.keys(R.cobs).length?`<h4>COBRADORES · SUMA DE PREMIOS</h4><table><tr class="h"><td class="l">Cobrador</td><td>Cant.</td><td>Premios</td></tr>${Object.entries(R.cobs).map(([k,o])=>`<tr><td class="l">${esc(k)}</td><td>${o.prN}</td><td>${f(o.pr)}</td></tr>`).join('')}<tr class="t"><td class="l">TOTAL</td><td>${R.premCobN}</td><td>${f(R.premCob)}</td></tr></table>
+  <h4>COBRADORES · TRANSFERENCIAS</h4><table><tr class="h"><td class="l">Cobrador</td><td>Cant.</td><td>Transferencias</td></tr>${Object.entries(R.cobs).map(([k,o])=>`<tr><td class="l">${esc(k)}</td><td>${o.trN}</td><td>${f(o.tr)}</td></tr>`).join('')}<tr class="t"><td class="l">TOTAL</td><td>${R.trN}</td><td>${f(R.tr)}</td></tr></table>`:''}</div></div>
   <div class="firmas"><div>Responsable</div><div>Auditor</div></div></div>`}
 function premResPrintHtml(){const ag=AG(),D=S.date,ym=monthOf(D),pym=prevYm(ym),f=v=>fmt(v);const isPaid=x=>x.pf&&x.pf<=D;
   const tab=k=>{let T=0,Pg=0;const rows=[];for(let i=1;i<=daysInMonth(k);i++){const d=k+'-'+pad(i);const L=ag.premios[d]||[];if(!L.length)continue;const t=L.reduce((s,x)=>s+x.m,0),pg=L.filter(isPaid).reduce((s,x)=>s+x.m,0);T+=t;Pg+=pg;rows.push(`<tr><td class="l">${dm(d)}</td><td>${f(t)}</td><td>${f(pg)}</td><td>${f(t-pg)}</td></tr>`)}
@@ -935,6 +947,7 @@ function vCierreDia(){
     <div class="ln"><span class="k">Gastos del mes <small>(automático)</small></span><b>${fmt(cc.gastosMes)}</b></div>
     <div class="ln"><span class="k">Premios pagados del día${cc.premAuto||cc.frozen?' <small>(suma de tickets, abajo)</small>':''}</span>${cc.premAuto||cc.frozen?`<b>${fmt(cc.premios)}</b>`:money('cf',c.premios,'data-k="premios"')}</div>
     <div class="ln"><span class="k">Deudas de corredores <small>(saldo al ${dm(D)})</small></span><b class="click" data-a="tab" data-k="deudas" title="Ver en Deudas (misma fecha)">${fmt(cc.deu)}</b></div>
+    <div class="ln"><span class="k">Cargadores <small>${cc.frozen?'(fijo)':c.cargadores!=null&&c.cargadores!==cargFijo(ag)?'(modificado este día)':'(monto fijo · se puede cambiar)'}</small></span>${cc.frozen?`<b>${fmt(cc.carg||0)}</b>`:`<input class="money" inputmode="numeric" data-c="cf" data-k="cargadores" value="${fmt(cc.carg)}" placeholder="0">`}</div>
     <div class="ln"><span class="k">Efectivo en caja <small>(arqueo)</small></span><b>${fmt(cc.aq.t)}</b></div>
     <h3>Otros valores / depósitos</h3>${list('otrosEgr',c.otrosEgr)}
     <div class="ln tot"><span>Total egresos</span><span>${gs(cc.egr)}</span></div></div></div>`;
@@ -971,7 +984,11 @@ function vDeudas(){
   const rk=[...sal].sort((a,b)=>b.n-a.n||b.deuda-a.deuda).slice(0,15);
   h+=`<div class="card"><h2>Corredores más recurrentes</h2><div class="tw"><table><thead><tr><th>#</th><th>Corredor</th><th class="tl">Cobrador</th><th>Veces</th><th>Total adeudado</th><th class="tl">Motivos</th></tr></thead><tbody>${rk.map((o,i)=>`<tr><td>${i+1}</td><td><b>${esc(o.corredor)}</b></td><td class="tl">${esc(o.cobrador)}</td><td><span class="badge ${o.n>=5?'bad':o.n>=3?'warn':''}">${o.n}</span></td><td>${fmt(o.deuda)}</td><td class="tl mut">${Object.entries(o.motivos).map(([m,n])=>esc(m)+' ×'+n).join(', ')}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">Sin registros</td></tr>'}</tbody></table></div></div></div>`;
   const fil=S.dFil.trim();const corrs=new Set(sal.map(o=>o.corredor));const mov=ag.deudas.filter(x=>(!cf||corrs.has(String(x.corredor).trim()))&&(fil?String(x.corredor).trim()===fil:x.fecha.startsWith(ym))).sort((a,b)=>b.fecha.localeCompare(a.fecha));
-  h+=`<div class="card"><h2>Movimientos ${fil?'del corredor '+esc(fil):'de '+mesTxt(ym)}<span class="sp"></span><label class="row" style="font-size:12px;color:var(--muted)">Buscar corredor <input id="dfil" class="num" value="${esc(S.dFil)}" data-c="dfil"></label></h2><div class="tw"><table><thead><tr><th>Fecha</th><th>Corredor</th><th class="tl">Cobrador</th><th class="tl">Tipo</th><th>Monto</th><th class="tl">Referencia</th><th></th></tr></thead><tbody>${mov.map(x=>`<tr><td class="${x.fecha>D?'mut':''}">${dmy(x.fecha)}</td><td><b>${esc(x.corredor)}</b></td><td class="tl">${esc(x.cobrador)}</td><td class="tl">${x.tipo==='pago'?'<span class="badge ok">Pago</span>':`<span class="badge bad">${esc(x.motivo)}</span>`}</td><td>${fmt(x.monto)}</td><td class="tl mut">${esc(x.ref||'')}</td><td style="white-space:nowrap"><button class="btn x" data-a="dedit" data-id="${x.id}" title="Cambiar fecha o monto" style="color:var(--pri)">${I('pencil')}</button><button class="btn x" data-a="ddel" data-id="${x.id}">${I('x')}</button></td></tr>`).join('')||'<tr><td colspan="7" class="empty">Sin movimientos</td></tr>'}</tbody></table></div></div>`;
+  const tit=fil?'del corredor '+esc(fil):'de '+mesTxt(ym);const movD=mov.filter(x=>x.tipo!=='pago'),movP=mov.filter(x=>x.tipo==='pago');
+  const acts=x=>`<td style="white-space:nowrap"><button class="btn x" data-a="dedit" data-id="${x.id}" title="Cambiar fecha o monto" aria-label="Editar" style="color:var(--pri)">${I('pencil')}</button><button class="btn x" data-a="ddel" data-id="${x.id}" aria-label="Borrar">${I('x')}</button></td>`;
+  h+=`<div class="card"><div class="row"><b>Movimientos ${tit}</b><span class="sp" style="flex:1"></span><label class="row" style="font-size:12px;color:var(--muted)">Buscar corredor <input id="dfil" class="num" value="${esc(S.dFil)}" data-c="dfil"></label></div></div>`;
+  h+=`<div class="grid2"><div class="card"><h2><span class="badge bad">Deudas</span> registradas ${tit}</h2><div class="tw"><table><thead><tr><th>Fecha</th><th>Corredor</th><th class="tl">Cobrador</th><th class="tl">Motivo</th><th>Monto</th><th class="tl">Referencia</th><th></th></tr></thead><tbody>${movD.map(x=>`<tr><td class="${x.fecha>D?'mut':''}">${dmy(x.fecha)}</td><td><b>${esc(x.corredor)}</b></td><td class="tl">${esc(x.cobrador)}</td><td class="tl">${esc(x.motivo)}</td><td>${fmt(x.monto)}</td><td class="tl mut">${esc(x.ref||'')}</td>${acts(x)}</tr>`).join('')||'<tr><td colspan="7" class="empty">Sin deudas registradas</td></tr>'}</tbody>${movD.length?`<tfoot><tr><td colspan="4">Total deudas · ${movD.length}</td><td>${fmt(sumL(movD))}</td><td colspan="2"></td></tr></tfoot>`:''}</table></div></div>
+  <div class="card"><h2><span class="badge ok">Pagos</span> recibidos ${tit}</h2><div class="tw"><table><thead><tr><th>Fecha</th><th>Corredor</th><th class="tl">Cobrador</th><th>Monto</th><th class="tl">Referencia</th><th></th></tr></thead><tbody>${movP.map(x=>`<tr><td class="${x.fecha>D?'mut':''}">${dmy(x.fecha)}</td><td><b>${esc(x.corredor)}</b></td><td class="tl">${esc(x.cobrador)}</td><td>${fmt(x.monto)}</td><td class="tl mut">${esc(x.ref||'')}</td>${acts(x)}</tr>`).join('')||'<tr><td colspan="6" class="empty">Sin pagos registrados</td></tr>'}</tbody>${movP.length?`<tfoot><tr><td colspan="3">Total pagos · ${movP.length}</td><td>${fmt(sumL(movP))}</td><td colspan="2"></td></tr></tfoot>`:''}</table></div></div></div>`;
   return h;
 }
 
@@ -1017,7 +1034,7 @@ function vMetas(){
 function vAjustes(){
   const ag=AG();
   const rowsList=(arr,pre,fields)=>arr.map((x,i)=>`<tr>${fields.map(([f,cls])=>`<td class="tl"><input class="${cls}" ${cls==='money'||cls==='tel'?'inputmode="numeric"':''} ${cls==='tel'?'placeholder="0981 123 456" style="width:130px"':cls==='alias'?'style="width:90px"':cls==='hoja'?'inputmode="numeric" style="width:55px;text-align:center"':''} data-c="${pre}" data-i="${i}" data-f="${f}" value="${cls==='money'?fmt(x[f]):cls==='pct'?pf(x[f],3):esc(x[f])}"></td>`).join('')}<td><button class="btn x" data-a="ldel" data-l="${pre}" data-i="${i}">${I('x')}</button></td></tr>`).join('');
-  let h=`<div class="sectitle">Ajustes de ${esc(ag.name)}</div><div class="grid2"><div class="card"><h2>Agencia</h2><div class="row"><label style="flex:1">Nombre<input data-c="agname" value="${esc(ag.name)}"></label></div></div>
+  let h=`<div class="sectitle">Ajustes de ${esc(ag.name)}</div><div class="grid2"><div class="card"><h2>Agencia</h2><div class="row"><label style="flex:1">Nombre<input data-c="agname" value="${esc(ag.name)}"></label><label>Cargadores (egreso fijo diario)<input class="money" inputmode="numeric" data-c="cargfijo" value="${fmt(cargFijo(ag))}"></label></div><p class="note">Los Cargadores se suman a los egresos de cada cierre desde el ${dmy(CARG_DESDE)}. En el cierre de un día podés cambiar el monto solo para ese día.</p></div>
   <div class="card"><h2>Respaldo en archivo</h2><div class="row"><button class="btn" data-a="bkexp">Descargar backup</button><button class="btn ghost" data-a="bkimp">Restaurar / importar archivo</button>${navigator.canShare?`<button class="btn ghost" data-a="bkshare">Compartir…</button>`:''}</div><p class="note">El backup incluye las dos agencias. También podés importar archivos de datos (por ejemplo, el de octubre) que se suman a lo que ya tenés.</p></div></div>
   <div class="grid2"><div class="card"><h2>Copias en este equipo<span class="sp"></span><button class="btn sm ghost" data-a="snapnow">Crear copia ahora</button></h2><div id="snaplist" class="note">Cargando…</div><p class="note">Se guardan solas las <b>últimas 3 copias</b> en esta PC o celular: una automática por día al abrir la app, y otra antes de cada restauración.</p></div>
   <div class="card"><h2>Google Drive</h2>${DB.settings.gClientId?`<div class="row"><button class="btn" data-a="gdup">Subir respaldo a Drive</button><button class="btn ghost" data-a="gdlist">Ver últimos 3 en Drive</button></div>
@@ -1084,9 +1101,11 @@ const ACT={
   cmodemes:()=>{S.tab='cierre';S.cmode='mes';render()},
   mclose:()=>{const ag=AG(),ym=monthOf(S.date);const saldo=pnum($('#msaldo').value);
     if(!confirm(`¿Cerrar ${mesTxt(ym)} de ${ag.name}?\n\nSaldo a arrastrar: ${gs(saldo)}\nEl mes queda bloqueado (se puede reabrir).`))return;
-    ag.meses=ag.meses||{};ag.meses[ym]={cerrado:true,fecha:iso(new Date()),saldo,nota:$('#mnota').value.trim()};save();toast('Mes cerrado');render()},
+    ag.meses=ag.meses||{};const pdl=(ag.meses[ym]&&ag.meses[ym].desc)||[];ag.meses[ym]={cerrado:true,fecha:iso(new Date()),saldo,nota:$('#mnota').value.trim(),desc:pdl};save();toast('Mes cerrado');render()},
   mreopen:()=>{const ag=AG(),ym=monthOf(S.date);if(!confirm(`¿Reabrir ${mesTxt(ym)}? El saldo deja de arrastrarse hasta que lo vuelvas a cerrar.`))return;ag.meses[ym].cerrado=false;save();render()},
   mprint:()=>window.print(),
+  mdadd:()=>{const ag=AG(),ym=monthOf(S.date);ag.meses=ag.meses||{};const m=ag.meses[ym]=ag.meses[ym]||{cerrado:false};(m.desc=m.desc||[]).push({desc:'',monto:0});save();render()},
+  mddel:b=>{const m=mesInfo(AG(),monthOf(S.date));if(m&&m.desc){m.desc.splice(+b.dataset.i,1);save();render()}},
   dladd:b=>{const d=depEnsure(S.date);(d[b.dataset.l]=d[b.dataset.l]||[]).push(b.dataset.l==='ger'?{ag:DB.settings.agency,desc:'',monto:0,boleta:''}:{desc:'',monto:0,boleta:''});save();render()},
   dldel:b=>{const d=depEnsure(S.date);d[b.dataset.l].splice(+b.dataset.i,1);save();render()},
   dclr:()=>{if(!confirm('¿Poner en cero el conteo de efectivo de este día?'))return;const d=depEnsure(S.date);d.counts=[{},{},{},{},{}];save();render()},
@@ -1211,6 +1230,7 @@ const CHG={
   cq:t=>{const c=ensureC(AG(),S.date);c[t.dataset.k]=Math.max(0,pnum(t.value));save();render()},
   cl:t=>{const c=ensureC(AG(),S.date);const x=c[t.dataset.k][+t.dataset.i];x[t.dataset.f]=t.dataset.f==='monto'?pnum(t.value):t.value;save();render()},
   dfil:t=>{S.dFil=t.value;render()},
+  mdl:t=>{const m=mesInfo(AG(),monthOf(S.date));if(!m||!m.desc)return;const x=m.desc[+t.dataset.i];x[t.dataset.f]=t.dataset.f==='monto'?pnum(t.value):t.value;save();render()},
   mrec:t=>{const m=ensureM(AG(),monthOf(S.date));m.recManual=pnum(t.value);save();render()},
   mprev:t=>{const m=ensureM(AG(),monthOf(S.date));m.prevManual=pnum(t.value);save();render()},
   mcr:t=>{const m=ensureM(AG(),monthOf(S.date));m.cobr=m.cobr||{};const cm=m.cobr[t.dataset.n]=m.cobr[t.dataset.n]||{};cm.rec=pnum(t.value);save();render()},
@@ -1226,6 +1246,7 @@ const CHG={
   mailset:t=>{DB.settings.mailTo=t.value.trim();save()},
   lagset:t=>{DB.settings.lag=t.checked;save();S.date=fechaCaja();render()},
   agname:t=>{AG().name=t.value.trim()||AG().name;save();render()},
+  cargfijo:t=>{AG().cargFijo=pnum(t.value);save();toast('Monto fijo de Cargadores guardado');render()},
   rkbase:t=>{AG().rk.base=ppct(t.value);save();render()},
   capct:t=>{AG().comAgPct=ppct(t.value);save();render()},
   sgpct:t=>{AG().sueldosPct=ppct(t.value);save();render()},
