@@ -202,6 +202,11 @@ table.rend tr.gap td{border:none;height:14pt}
 .tabsmall button.on{background:var(--card);color:var(--pri);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .tabsmall button .ic{width:15px;height:15px}
 .empty{color:var(--muted);text-align:center;padding:22px}
+.ctagrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.cta{border:1px solid var(--line2);border-radius:var(--r-sm);padding:12px 14px;background:var(--surface2);display:flex;flex-direction:column;gap:6px}
+.cta-h{display:flex;flex-direction:column;line-height:1.3}.cta-h b{font-size:15px;font-weight:750}.cta-h span{font-size:13px;color:var(--muted);font-weight:600}
+.cta-n{font-family:ui-monospace,"SF Mono",Consolas,"Roboto Mono",monospace;font-size:22px;font-weight:800;letter-spacing:.04em;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;user-select:all;overflow-wrap:anywhere}
+.cta .btn{align-self:flex-start}
 ::selection{background:color-mix(in srgb,var(--pri) 28%,transparent)}
 @media(max-width:700px){header{gap:10px;padding-top:8px;padding-bottom:8px}.hsp{display:none}.brand{flex:1}#themebtn{order:2}.seg{order:3;width:100%}.seg button{flex:1;padding:8px 6px}.lines .ln input.money{width:118px}.lines .ln{flex-wrap:wrap}.brand img{width:32px;height:32px}header h1{font-size:16px}main{padding:0 12px 40px}#datebar{padding:12px}.card{padding:14px;border-radius:12px}nav{padding:6px 10px}nav button{padding:8px 11px}input,select,textarea{font-size:16px}.sgrid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
@@ -210,7 +215,7 @@ table.rend tr.gap td{border:none;height:14pt}
 </head>
 <body>
 <header>
-  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.33</small></h1></div>
+  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.34</small></h1></div>
   <div class="seg" id="agsel"></div>
   <div class="hsp"></div>
   <button class="icobtn" id="themebtn" data-a="theme" title="Modo claro / oscuro" aria-label="Cambiar entre modo claro y oscuro"></button>
@@ -666,11 +671,17 @@ function depCalc(D){const d=depOf(D)||{counts:[{},{},{},{}],ve:{},sa:{},bolt:{},
   const secs=DEP_SEC().map(({id,n})=>({id,n,c:(d.counts||[])[id]||{},t:cntTot((d.counts||[])[id]||{})}));const efe=secs.reduce((s,x)=>s+x.t.t,0);
   const total=VE.neto+SA.neto+(d.bolt.monto||0)+(d.wb.monto||0)+(d.corpos.monto||0)+sumL(d.ger)+sumL(d.otros)+sumL(pnc);
   return{d,VE,SA,pnc,secs,efe,total,dif:total-efe}}
+const CUENTAS_DEF=[{tit:'TDP SA.',sub:'Quiniela Ag. XX',num:'01 23 00489563 06'},{tit:'Wilda Bernal',sub:'',num:'39 402546 07'},{tit:'TDP SA.',sub:'Corporativos',num:'01-185541-07'},{tit:'Wilda Bernal',sub:'Ag. 17',num:'01 23 831 655 08'},{tit:'Wilda Bernal',sub:'Ag. 26',num:'01 23 832116 09'}];
+const cuentas=()=>DB.settings.cuentas||(DB.settings.cuentas=JSON.parse(JSON.stringify(CUENTAS_DEF)));
+function cuentasHtml(){const L=cuentas(),ed=S.ctaEdit;
+  return`<div class="card ctas"><h2>${I('bank')}Cuentas para depósitos<span class="sp"></span><button class="btn sm ghost noprint" data-a="ctaedit">${ed?I('check')+'Listo':I('pencil')+'Editar'}</button></h2>
+  ${ed?`<div class="tw"><table><thead><tr><th class="tl">Titular</th><th class="tl">Detalle</th><th class="tl">N° de cuenta</th><th></th></tr></thead><tbody>${L.map((c,i)=>`<tr><td class="tl"><input data-c="cta" data-i="${i}" data-f="tit" value="${esc(c.tit)}"></td><td class="tl"><input data-c="cta" data-i="${i}" data-f="sub" value="${esc(c.sub)}"></td><td class="tl"><input data-c="cta" data-i="${i}" data-f="num" value="${esc(c.num)}" style="font-family:ui-monospace,Consolas,monospace;font-weight:700"></td><td><button class="btn x" data-a="ctadel" data-i="${i}" aria-label="Quitar">${I('x')}</button></td></tr>`).join('')}</tbody></table></div><div style="padding-top:8px"><button class="btn sm ghost" data-a="ctaadd">${I('plus')}Agregar cuenta</button></div>`
+  :`<div class="ctagrid">${L.map((c,i)=>`<div class="cta"><div class="cta-h"><b>${esc(c.tit)}</b>${c.sub?`<span>${esc(c.sub)}</span>`:''}</div><div class="cta-n">${esc(c.num)}</div><button class="btn sm ghost noprint" data-a="ctacopy" data-i="${i}" aria-label="Copiar número de ${esc(c.tit)} ${esc(c.sub)}">Copiar</button></div>`).join('')}</div>`}</div>`}
 function vDepositos(){
   const D=S.date,C=depCalc(D),d=C.d,secs=C.secs;
   let h=`<div class="sectitle">Depósitos del ${dowOf(D)} ${dmy(D)} · ambas agencias</div><div class="kpis">`+
     kpi('Total a depositar',gs(C.total))+kpi('Efectivo contado',gs(C.efe),secs.filter(x=>x.t.t).map(x=>esc(x.n)).join(' · ')||'Sin conteo')+
-    kpi(C.dif>0?'Falta efectivo':C.dif<0?'Efectivo de más':'Diferencia',gs(Math.abs(C.dif)),C.dif===0&&C.total?'Cuadra':'',C.dif===0?'pos':C.dif>0?'neg':'')+`</div>`;
+    kpi(C.dif>0?'Falta efectivo':C.dif<0?'Efectivo de más':'Diferencia',gs(Math.abs(C.dif)),C.dif===0&&C.total?'Cuadra':'',C.dif===0?'pos':C.dif>0?'neg':'')+`</div>`+cuentasHtml();
   // conteo
   const cell=(i,k)=>`<td><input class="num" style="width:62px" inputmode="numeric" data-c="dq" data-i="${secs[i].id}" data-k="${k}" value="${secs[i].c[k]||''}" placeholder="0"></td>`;
   const sumCnt=k=>secs.reduce((s,x)=>s+(x.c[k]||0),0);
@@ -1111,6 +1122,10 @@ const ACT={
     ag.meses=ag.meses||{};const pdl=(ag.meses[ym]&&ag.meses[ym].desc)||[];ag.meses[ym]={cerrado:true,fecha:iso(new Date()),saldo,nota:$('#mnota').value.trim(),desc:pdl};save();toast('Mes cerrado');render()},
   mreopen:()=>{const ag=AG(),ym=monthOf(S.date);if(!confirm(`¿Reabrir ${mesTxt(ym)}? El saldo deja de arrastrarse hasta que lo vuelvas a cerrar.`))return;ag.meses[ym].cerrado=false;save();render()},
   mprint:()=>window.print(),
+  ctaedit:()=>{S.ctaEdit=!S.ctaEdit;render()},
+  ctaadd:()=>{cuentas().push({tit:'',sub:'',num:''});save();render()},
+  ctadel:b=>{if(!confirm('¿Quitar esta cuenta?'))return;cuentas().splice(+b.dataset.i,1);save();render()},
+  ctacopy:b=>{const c=cuentas()[+b.dataset.i];const t=c.num;const ok=()=>toast('Copiado: '+t);if(navigator.clipboard)navigator.clipboard.writeText(t).then(ok,()=>prompt('Copiá el número:',t));else prompt('Copiá el número:',t)},
   mdadd:()=>{const ag=AG(),ym=monthOf(S.date);ag.meses=ag.meses||{};const m=ag.meses[ym]=ag.meses[ym]||{cerrado:false};(m.desc=m.desc||[]).push({desc:'',monto:0});save();render()},
   mddel:b=>{const m=mesInfo(AG(),monthOf(S.date));if(m&&m.desc){m.desc.splice(+b.dataset.i,1);save();render()}},
   dladd:b=>{const d=depEnsure(S.date);(d[b.dataset.l]=d[b.dataset.l]||[]).push(b.dataset.l==='ger'?{ag:DB.settings.agency,desc:'',monto:0,boleta:''}:{desc:'',monto:0,boleta:''});save();render()},
@@ -1237,6 +1252,7 @@ const CHG={
   cq:t=>{const c=ensureC(AG(),S.date);c[t.dataset.k]=Math.max(0,pnum(t.value));save();render()},
   cl:t=>{const c=ensureC(AG(),S.date);const x=c[t.dataset.k][+t.dataset.i];x[t.dataset.f]=t.dataset.f==='monto'?pnum(t.value):t.value;save();render()},
   dfil:t=>{S.dFil=t.value;render()},
+  cta:t=>{const c=cuentas()[+t.dataset.i];c[t.dataset.f]=t.value.trim();save()},
   mdl:t=>{const m=mesInfo(AG(),monthOf(S.date));if(!m||!m.desc)return;const x=m.desc[+t.dataset.i];x[t.dataset.f]=t.dataset.f==='monto'?pnum(t.value):t.value;save();render()},
   mrec:t=>{const m=ensureM(AG(),monthOf(S.date));m.recManual=pnum(t.value);save();render()},
   mprev:t=>{const m=ensureM(AG(),monthOf(S.date));m.prevManual=pnum(t.value);save();render()},
