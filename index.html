@@ -215,7 +215,7 @@ table.rend tr.gap td{border:none;height:14pt}
 </head>
 <body>
 <header>
-  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.34</small></h1></div>
+  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.35</small></h1></div>
   <div class="seg" id="agsel"></div>
   <div class="hsp"></div>
   <button class="icobtn" id="themebtn" data-a="theme" title="Modo claro / oscuro" aria-label="Cambiar entre modo claro y oscuro"></button>
@@ -336,7 +336,7 @@ function cierreLive(ag,D){
   const c=ag.cierres[D]||{};const ym=monthOf(D);
   const comMes=monthTotals(ag,ym,D).com,gastosMes=sumGastos(ag,ym+'-01',D),deu=deudaTotal(ag,D),aq=arqueo(c);
   const oi=sumL(c.otrosIng),oe=sumL(c.otrosEgr);
-  const saldoPrev=saldoPrevOf(ag,ym);
+  const saldoPrev=saldoPrevOf(ag,ym,D);
   const pa=hasPrem(ag,ym)?pncCalc(ag,ym,D,false).saldo:null,pp=hasPrem(ag,prevYm(ym))?pncCalc(ag,prevYm(ym),D,false).saldo:null;
   const pncAct=pa!==null?pa:(c.pncAct||0),pncAnt=pp!==null?pp:(c.pncAnt||0);
   const ing=saldoPrev+pncAct+pncAnt+comMes+oi;
@@ -349,23 +349,41 @@ function cierreLive(ag,D){
 /* ---- cierre del mes ---- */
 const mesInfo=(ag,ym)=>(ag.meses||{})[ym]||null;
 const isClosed=(ag,ym)=>{const m=mesInfo(ag,ym);return!!(m&&m.cerrado)};
-const saldoPrevOf=(ag,ym)=>{const m=mesInfo(ag,prevYm(ym));return m&&m.cerrado?m.saldo||0:0};
+const nextYm=ym=>monthOf(addDays(ym+'-'+pad(daysInMonth(ym)),1));
+// Saldo del mes ymS (ya cerrado) a favor de la gerenciadora: comisiones − gastos, menos salarios/pagos y depósitos a la gerenciadora del mes siguiente, hasta el día D
+function gerSaldo(ag,ymS,D){const m=mesInfo(ag,ymS);if(!m||!m.cerrado)return null;const nx=nextYm(ymS);
+  const pg=(m.pagos||[]).filter(x=>!D||x.fecha<=D);const dp=[];
+  for(const d of Object.keys(DB.depositos||{}).sort()){if(!d.startsWith(nx)||(D&&d>D))continue;(DB.depositos[d].ger||[]).filter(x=>x.ag===ag.code&&x.monto).forEach(x=>dp.push({fecha:d,monto:x.monto,boleta:x.boleta||''}))}
+  const base=m.saldo||0,pagos=sumL(pg),deps=sumL(dp);return{base,pg,dp,pagos,deps,pend:base-pagos-deps}}
+const saldoPrevOf=(ag,ym,D)=>{const g=gerSaldo(ag,prevYm(ym),D);return g?g.pend:0};
 function mesCalc(ag,ym){
   const last=ym+'-'+pad(daysInMonth(ym));const mt=monthTotals(ag,ym);const g=sumGastos(ag,ym+'-01',last);
-  const sp=saldoPrevOf(ag,ym);const deu=deudaTotal(ag,last);
+  const sp=saldoPrevOf(ag,ym,last);const deu=deudaTotal(ag,last);
   const dias=Object.keys(ag.cierres).filter(d=>d.startsWith(ym)).sort();const ultD=dias[dias.length-1]||null;
   const ult=ultD?cierreCalc(ag,ultD):null;
   const gc={};ag.gastos.filter(x=>x.fecha.startsWith(ym)).forEach(x=>gc[x.cat]=(gc[x.cat]||0)+x.monto);
   const inf0=mesInfo(ag,ym);const dl=(inf0&&inf0.desc)||[];const desc=sumL(dl);
-  return{last,mt,g,gc,sp,deu,dias,ultD,ult,dl,desc,res:mt.com-g,sug:sp+mt.com-g-desc,info:mesInfo(ag,ym),prevOpen:!isClosed(ag,prevYm(ym))&&(Object.keys(ag.ventas).some(d=>d.startsWith(prevYm(ym)))||Object.keys(ag.cierres).some(d=>d.startsWith(prevYm(ym))))};
+  return{last,mt,g,gc,sp,deu,dias,ultD,ult,dl,desc,res:mt.com-g,sug:sp+mt.com-g,info:mesInfo(ag,ym),prevOpen:!isClosed(ag,prevYm(ym))&&(Object.keys(ag.ventas).some(d=>d.startsWith(prevYm(ym)))||Object.keys(ag.cierres).some(d=>d.startsWith(prevYm(ym))))};
 }
+function gerCard(ag,ymS){const G=gerSaldo(ag,ymS,null);if(!G)return'';const m=mesInfo(ag,ymS),nx=nextYm(ymS),D=S.date,a=`data-ym="${ymS}"`;
+  return`<div class="card" data-keep><h2>${I('bank')}Saldo a favor de la gerenciadora · ${mesTxt(ymS)}</h2><div class="lines">
+  <div class="ln"><span class="k">Saldo al cierre de ${mesTxt(ymS)} <small>(comisiones − gastos)</small></span><b>${fmt(G.base)}</b></div>
+  <h3>− Salarios del mes anterior y otros pagos <small>(antes del 5)</small></h3>
+  ${(m.pagos||[]).map((x,i)=>`<div class="ln"><input class="dinput" style="width:128px;font-weight:500;font-size:14.5px" inputmode="numeric" data-c="gpf" data-i="${i}" ${a} value="${dmy(x.fecha)}" aria-label="Fecha del pago"><input style="flex:1;min-width:120px" data-c="gpd" data-i="${i}" ${a} value="${esc(x.desc)}" placeholder="Ej.: Salario de …" aria-label="Concepto"><input class="money" inputmode="numeric" data-c="gpm" data-i="${i}" ${a} value="${fmt(x.monto)}" placeholder="0" aria-label="Monto"><button class="btn x" data-a="gpdel" data-i="${i}" ${a} aria-label="Quitar">${I('x')}</button></div>`).join('')}
+  <div style="padding:6px 0"><button class="btn sm ghost" data-a="gpadd" ${a}>${I('plus')}Agregar salario o pago</button></div>
+  ${G.pg.length?`<div class="ln"><span class="k">Total salarios y pagos</span><span>${fmt(G.pagos)}</span></div>`:''}
+  <h3>− Depósitos a la gerenciadora en ${mesTxt(nx)} <small>(se cargan en Depósitos)</small></h3>
+  ${G.dp.map(x=>`<div class="ln"><span class="k click" data-a="goto" data-d="${x.fecha}">${dmy(x.fecha)}${x.boleta?` · boleta ${esc(x.boleta)}`:''}</span><span>${fmt(x.monto)}</span></div>`).join('')||`<div class="ln"><span class="k mut">Todavía no hay depósitos a la gerenciadora en ${mesTxt(nx)}</span><span></span></div>`}
+  <div class="ln tot"><span>Saldo pendiente</span><span class="${G.pend<0?'neg':''}">${gs(G.pend)}</span></div></div>
+  <p class="note">Cada salario o pago se descuenta del saldo desde su fecha, y cada depósito a la gerenciadora desde el día en que se carga en Depósitos. Así el ingreso "Saldo a favor de la gerenciadora" de los cierres diarios de ${mesTxt(nx)} baja el mismo día en que sale el efectivo. No cargues estos salarios también como gasto, porque se descontarían dos veces.</p></div>`}
 function vCierreMes(){
   const ag=AG(),ym=monthOf(S.date),M=mesCalc(ag,ym),inf=M.info;const nx=monthOf(addDays(M.last,1));
   let h='';
-  if(inf&&inf.cerrado)h+=`<div class="alert ok" data-keep>${I('lock')}<b>${mesTxt(ym)} está cerrado</b> desde el ${dmy(inf.fecha)}. Saldo arrastrado a ${mesTxt(nx)}: <b>${gs(inf.saldo)}</b>. <button class="btn sm ghost" data-a="mreopen" style="margin-left:8px">Reabrir mes</button></div>`;
+  if(inf&&inf.cerrado)h+=`<div class="alert ok" data-keep>${I('lock')}<b>${mesTxt(ym)} está cerrado</b> desde el ${dmy(inf.fecha)}. Saldo a favor de la gerenciadora: <b>${gs(inf.saldo)}</b>. <button class="btn sm ghost" data-a="mreopen" style="margin-left:8px">Reabrir mes</button></div>`;
   else if(M.prevOpen)h+=`<div class="alert">El mes anterior (${mesTxt(prevYm(ym))}) todavía no está cerrado, por eso no se arrastra ningún saldo a este mes.</div>`;
+  h+=gerCard(ag,prevYm(ym));
   h+=`<div class="sectitle">Cierre general de ${mesTxt(ym)} · ${esc(ag.name)}</div><div class="kpis">`+
-    kpi('Saldo del mes anterior',gs(M.sp),M.sp?'Arrastrado':'Sin saldo arrastrado')+
+    (M.sp?kpi(`Pendiente de ${mesTxt(prevYm(ym))}`,gs(M.sp),'No usado ni depositado'):'')+
     kpi('Ventas brutas del mes',gs(M.mt.bruto),`${M.mt.days} días con ventas`)+
     kpi('Comisiones del mes',gs(M.mt.com))+
     kpi('Gastos del mes',gs(M.g))+
@@ -376,19 +394,16 @@ function vCierreMes(){
   const prods=orderedProds(ag,Object.keys(M.mt.prods)).filter(p=>M.mt.prods[p].bruto||M.mt.prods[p].com);
   h+=`<div class="grid2"><div class="card"><h2>Ventas y comisiones por producto</h2><div class="tw"><table><thead><tr><th>Producto</th><th>Venta bruta</th><th>Comisión</th></tr></thead><tbody>${prods.map(p=>`<tr><td>${esc(p)}</td><td>${fmt(M.mt.prods[p].bruto)}</td><td>${fmt(M.mt.prods[p].com)}</td></tr>`).join('')||'<tr><td colspan="3" class="empty">Sin ventas</td></tr>'}</tbody><tfoot><tr><td>Total</td><td>${fmt(M.mt.bruto)}</td><td>${fmt(M.mt.com)}</td></tr></tfoot></table></div></div>
   <div class="card"><h2>Gastos por categoría</h2><div class="tw"><table><thead><tr><th>Categoría</th><th>Monto</th></tr></thead><tbody>${Object.entries(M.gc).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<tr><td>${esc(c)}</td><td>${fmt(v)}</td></tr>`).join('')||'<tr><td colspan="2" class="empty">Sin gastos</td></tr>'}</tbody><tfoot><tr><td>Total</td><td>${fmt(M.g)}</td></tr></tfoot></table></div></div></div>`;
-  h+=`<div class="card" data-keep><h2>Saldo para el mes siguiente</h2><div class="lines">
-    <div class="ln"><span class="k">Saldo del mes anterior</span><span>${fmt(M.sp)}</span></div>
+  h+=`<div class="card" data-keep><h2>Saldo a favor de la gerenciadora · ${mesTxt(ym)}</h2><div class="lines">
+    ${M.sp?`<div class="ln"><span class="k">Pendiente de ${mesTxt(prevYm(ym))} <small>(no usado ni depositado)</small></span><span>${fmt(M.sp)}</span></div>`:''}
     <div class="ln"><span class="k">+ Comisiones del mes</span><span>${fmt(M.mt.com)}</span></div>
     <div class="ln"><span class="k">− Gastos del mes</span><span>${fmt(M.g)}</span></div>
-    <h3>− Salarios y otros pagos a descontar antes de arrastrar</h3>
-    ${inf&&inf.cerrado?(M.dl.map(x=>`<div class="ln"><span class="k">${esc(x.desc||'Pago')}</span><span>${fmt(x.monto)}</span></div>`).join('')||'<div class="ln"><span class="k mut">Ninguno</span><span></span></div>'):
-     M.dl.map((x,i)=>`<div class="ln"><input style="flex:1" data-c="mdl" data-i="${i}" data-f="desc" value="${esc(x.desc)}" placeholder="Ej.: Salario de …">${money('mdl',x.monto,`data-i="${i}" data-f="monto"`)}<button class="btn x" data-a="mddel" data-i="${i}" aria-label="Quitar">${I('x')}</button></div>`).join('')+`<div style="padding:6px 0"><button class="btn sm ghost" data-a="mdadd">+ Agregar pago</button></div>`}
-    ${M.desc?`<div class="ln"><span class="k">Total a descontar</span><span>${fmt(M.desc)}</span></div>`:''}
-    <div class="ln tot"><span>Saldo sugerido</span><span>${gs(M.sug)}</span></div></div>
-    <p class="note">Los salarios y pagos de esta lista se descuentan del saldo del mes; no los cargues además como gasto del mes siguiente, porque se descontarían dos veces. El PNC, los premios del día, las deudas y el efectivo no se arrastran como saldo: el PNC y el arqueo se cargan cada día, y las deudas abiertas pasan solas al mes nuevo.</p>`;
-  if(inf&&inf.cerrado)h+=`<div class="row"><span>Saldo arrastrado: <b>${gs(inf.saldo)}</b></span>${inf.nota?`<span class="mut">· ${esc(inf.nota)}</span>`:''}<span class="sp"></span><button class="btn ghost" data-a="mprint">Imprimir resumen</button></div>`;
-  else h+=`<div class="row"><label>Saldo a arrastrar (podés ajustarlo)<input id="msaldo" class="money" inputmode="numeric" value="${fmt(M.sug)}"></label><label style="flex:1;min-width:200px">Nota del cierre<input id="mnota" placeholder="Opcional"></label><button class="btn" data-a="mclose" style="align-self:flex-end">Cerrar ${mesTxt(ym)} y arrastrar saldo</button><button class="btn ghost" data-a="mprint" style="align-self:flex-end">Imprimir resumen</button></div>
-    <p class="note">Al cerrar, el mes queda bloqueado (se puede reabrir) y el saldo aparece como ingreso "Saldo del mes anterior" en los cierres diarios de ${mesTxt(nx)}.</p>`;
+    <div class="ln tot"><span>Saldo a favor de la gerenciadora</span><span>${gs(M.sug)}</span></div></div>
+    <p class="note">Al cerrar ${mesTxt(ym)}, este saldo pasa como ingreso a los cierres diarios de ${mesTxt(nx)}. Después, en ${mesTxt(nx)}, se le descuentan los salarios y otros pagos (antes del 5) y el depósito a la gerenciadora (antes del 20). El PNC, los premios del día, las deudas y el efectivo no forman parte de este saldo.</p>`;
+  if(inf&&inf.cerrado)h+=`<div class="row"><span>Saldo a favor de la gerenciadora: <b>${gs(inf.saldo)}</b></span>${inf.nota?`<span class="mut">· ${esc(inf.nota)}</span>`:''}<span class="sp"></span><button class="btn ghost" data-a="mprint">Imprimir resumen</button></div>`;
+  else h+=`<div class="row"><label>Saldo a favor de la gerenciadora (podés ajustarlo)<input id="msaldo" class="money" inputmode="numeric" value="${fmt(M.sug)}"></label><label style="flex:1;min-width:200px">Nota del cierre<input id="mnota" placeholder="Opcional"></label><button class="btn" data-a="mclose" style="align-self:flex-end">Cerrar ${mesTxt(ym)}</button><button class="btn ghost" data-a="mprint" style="align-self:flex-end">Imprimir resumen</button></div>
+    <p class="note">Al cerrar, el mes queda bloqueado (se puede reabrir) y el saldo aparece como ingreso "Saldo a favor de la gerenciadora" en los cierres diarios de ${mesTxt(nx)}.</p>`;
+  if(inf&&inf.cerrado)h+=gerCard(ag,ym);
   h+=`</div>`;
   const dias=M.dias;
   h+=`<div class="card"><h2>Cierres diarios del mes</h2><div class="tw"><table><thead><tr><th>Fecha</th><th>Ingresos</th><th>Egresos</th><th>Efectivo</th><th>Diferencia</th><th class="tl">Nota</th></tr></thead><tbody>${dias.map(d=>{const x=cierreCalc(ag,d);return`<tr class="click" data-a="goto" data-d="${d}"><td>${dmy(d)}</td><td>${fmt(x.ing)}</td><td>${fmt(x.egr)}</td><td>${fmt(x.aq.t)}</td><td class="${x.dif>=0?'pos':'neg'}"><b>${fmt(x.dif)}</b></td><td class="tl mut">${esc(x.c.nota||'')}</td></tr>`}).join('')||'<tr><td colspan="6" class="empty">Sin cierres diarios</td></tr>'}</tbody></table></div></div>`;
@@ -560,7 +575,7 @@ function printPages(pagesHtml){const pa=$('#printArea');pa.innerHTML=pagesHtml.m
   const done=()=>{document.body.classList.remove('printing');pa.innerHTML='';window.removeEventListener('afterprint',done)};window.addEventListener('afterprint',done);setTimeout(()=>window.print(),50)}
 function cierrePrintHtml(ag,D){const cc=cierreCalc(ag,D),c=cc.c||{};const ym=monthOf(D);const f=v=>fmt(v);
   const row=(k,v,b)=>`<tr${b?' class="t"':''}><td class="l">${k}</td><td>${f(v)}</td></tr>`;
-  let ing=(cc.saldoPrev?row(`Saldo del mes anterior (${mesTxt(prevYm(ym))})`,cc.saldoPrev):'')+row(`PNC ${mesTxt(ym)}`,cc.pncAct)+row(`PNC ${mesTxt(prevYm(ym))}`,cc.pncAnt)+row(`Comisiones del mes (hasta el ${dm(D)})`,cc.comMes)+(c.otrosIng||[]).map(x=>row(esc(x.desc||'Otro ingreso'),x.monto)).join('')+row('TOTAL INGRESOS',cc.ing,1);
+  let ing=(cc.saldoPrev?row(`Saldo a favor de la gerenciadora (${mesTxt(prevYm(ym))})`,cc.saldoPrev):'')+row(`PNC ${mesTxt(ym)}`,cc.pncAct)+row(`PNC ${mesTxt(prevYm(ym))}`,cc.pncAnt)+row(`Comisiones del mes (hasta el ${dm(D)})`,cc.comMes)+(c.otrosIng||[]).map(x=>row(esc(x.desc||'Otro ingreso'),x.monto)).join('')+row('TOTAL INGRESOS',cc.ing,1);
   let egr=row(`Gastos del mes (hasta el ${dm(D)})`,cc.gastosMes)+row('Premios pagados del día',cc.premios)+row('Deudas de corredores (saldo abierto)',cc.deu)+(cc.carg?row('Cargadores',cc.carg):'')+(c.otrosEgr||[]).map(x=>row(esc(x.desc||'Otro valor'),x.monto)).join('')+row('Efectivo en caja (arqueo)',cc.aq.t)+row('TOTAL EGRESOS',cc.egr,1);
   const arq=BILL.map(d=>`<tr><td class="l">Billete ${f(d)}</td><td class="c">${c['b'+d]||0}</td><td>${f((c['b'+d]||0)*d)}</td></tr>`).join('')+`<tr class="t"><td class="l">Total billetes</td><td></td><td>${f(cc.aq.b)}</td></tr>`+MON.map(d=>`<tr><td class="l">Moneda ${f(d)}</td><td class="c">${c['m'+d]||0}</td><td>${f((c['m'+d]||0)*d)}</td></tr>`).join('')+(c.monedasMonto?`<tr><td class="l">Monedas (monto)</td><td></td><td>${f(c.monedasMonto)}</td></tr>`:'')+`<tr class="t"><td class="l">TOTAL EFECTIVO</td><td></td><td>${f(cc.aq.t)}</td></tr>`;
   const G=ag.gastos.filter(g=>g.fecha>=ym+'-01'&&g.fecha<=D).sort((a,b)=>a.fecha.localeCompare(b.fecha));const gsum=sumL(G);
@@ -701,7 +716,7 @@ function vDepositos(){
    ${one('bolt','Bolt',`<div class="note">se registra en Gastos de <select data-c="dv" data-f="bolt.ag"><option value="17" ${d.bolt.ag!=='26'?'selected':''}>Ag. 17</option><option value="26" ${d.bolt.ag==='26'?'selected':''}>Ag. 26</option></select></div>`)}
    ${one('wb','Dep WB')}${one('corpos','Corpos')}
    ${C.pnc.map(x=>`<tr><td class="tl"><b>${esc(x.desc)}</b><div class="note">desde Premios (depósito del mes anterior)</div></td><td colspan="2"></td><td><b>${fmt(x.monto)}</b></td><td class="tl">${esc(x.boleta)}</td><td></td></tr>`).join('')}
-   <tr><td class="tl" colspan="6"><b>Depósitos a la gerenciadora</b> <span class="note">(no se suman a los egresos del cierre)</span> <button class="btn sm ghost" data-a="dladd" data-l="ger">+ Agregar</button></td></tr>${lst('ger',d.ger,true)}
+   <tr><td class="tl" colspan="6"><b>Depósitos a la gerenciadora</b> <span class="note">(no van a egresos: se descuentan del saldo a favor de la gerenciadora del mes anterior)</span> <button class="btn sm ghost" data-a="dladd" data-l="ger">+ Agregar</button></td></tr>${lst('ger',d.ger,true)}
    <tr><td class="tl" colspan="6"><b>Otros depósitos</b> <button class="btn sm ghost" data-a="dladd" data-l="otros">+ Agregar</button></td></tr>${lst('otros',d.otros,false)}
    </tbody><tfoot><tr><td class="tl">TOTAL DEPÓSITOS</td><td colspan="2"></td><td>${fmt(C.total)}</td><td colspan="2"></td></tr>
    <tr><td class="tl">Efectivo contado</td><td colspan="2"></td><td>${fmt(C.efe)}</td><td colspan="2"></td></tr>
@@ -948,7 +963,7 @@ function vCierreDia(){
   else if(D<fechaCaja()&&cc.exists)h+=`<div class="alert" data-keep>Este día todavía no está cerrado: sus números se recalculan si cambian premios, deudas, gastos o ventas. Cuando esté bien, tocá <b>"Cerrar el día"</b>. <button class="btn sm" data-a="cfreeze" style="margin-left:6px">Cerrar el día</button></div>`;
   else h+=`<div class="alert">Al terminar el día, tocá <b>"Cerrar el día"</b> (abajo) para que estos números queden fijos. Los premios pagados del día cuentan como efectivo hasta que se descuentan al día siguiente.</div>`;
   h+=`<div class="grid3"><div class="card"><h2>Ingresos<span class="sp"></span>${cc.pncAutoA&&cc.pncAutoP?'':`<button class="btn sm ghost" data-a="pnccopy" title="Copiar PNC del último cierre">Copiar PNC anterior</button>`}</h2><div class="lines">
-    ${cc.saldoPrev||isClosed(ag,prevYm(ym))?`<div class="ln"><span class="k">Saldo del mes anterior <small>(arrastrado de ${mesTxt(prevYm(ym))})</small></span><b>${fmt(cc.saldoPrev)}</b></div>`:''}
+    ${cc.saldoPrev||isClosed(ag,prevYm(ym))?`<div class="ln"><span class="k click" data-a="cmode" data-k="mes">Saldo a favor de la gerenciadora <small>(${mesTxt(prevYm(ym))}, menos salarios y depósitos hasta hoy)</small></span><b>${fmt(cc.saldoPrev)}</b></div>`:''}
     <div class="ln"><span class="k">PNC ${mesTxt(ym).split(' ')[0]} <small>${cc.frozen?'(fijo · se puede corregir)':cc.pncAutoA?'(automático desde Premios)':'(mes actual)'}</small></span>${cc.frozen?money('snapv',cc.pncAct,'data-k="pncAct" data-keep'):cc.pncAutoA?`<b class="click" data-a="tab" data-k="premios">${fmt(cc.pncAct)}</b>`:money('cf',c.pncAct,'data-k="pncAct"')}</div>
     <div class="ln"><span class="k">PNC ${mesTxt(prevYm(ym)).split(' ')[0]} <small>${cc.frozen?'(fijo · se puede corregir)':cc.pncAutoP?((ag.pncDep[prevYm(ym)]&&ag.pncDep[prevYm(ym)].fecha<=D)?'(depositado)':'(automático desde Premios)'):'(mes anterior)'}</small></span>${cc.frozen?money('snapv',cc.pncAnt,'data-k="pncAnt" data-keep'):cc.pncAutoP?`<b class="click" data-a="tab" data-k="premios">${fmt(cc.pncAnt)}</b>`:money('cf',c.pncAnt,'data-k="pncAnt"')}</div>
     <div class="ln"><span class="k">Comisiones del mes <small>(automático, hasta el ${dm(D)})</small></span><b>${fmt(cc.comMes)}</b></div>
@@ -1118,10 +1133,12 @@ const ACT={
   cmode:b=>{S.cmode=b.dataset.k;render()},
   cmodemes:()=>{S.tab='cierre';S.cmode='mes';render()},
   mclose:()=>{const ag=AG(),ym=monthOf(S.date);const saldo=pnum($('#msaldo').value);
-    if(!confirm(`¿Cerrar ${mesTxt(ym)} de ${ag.name}?\n\nSaldo a arrastrar: ${gs(saldo)}\nEl mes queda bloqueado (se puede reabrir).`))return;
-    ag.meses=ag.meses||{};const pdl=(ag.meses[ym]&&ag.meses[ym].desc)||[];ag.meses[ym]={cerrado:true,fecha:iso(new Date()),saldo,nota:$('#mnota').value.trim(),desc:pdl};save();toast('Mes cerrado');render()},
+    if(!confirm(`¿Cerrar ${mesTxt(ym)} de ${ag.name}?\n\nSaldo a favor de la gerenciadora: ${gs(saldo)}\nEl mes queda bloqueado (se puede reabrir).`))return;
+    ag.meses=ag.meses||{};const pv=ag.meses[ym]||{};const pg=(pv.pagos||[]).concat((pv.desc||[]).filter(x=>x.monto).map(x=>({id:uid(),fecha:nextYm(ym)+'-01',desc:x.desc||'Pago',monto:x.monto})));ag.meses[ym]={cerrado:true,fecha:iso(new Date()),saldo,nota:$('#mnota').value.trim(),pagos:pg};save();toast('Mes cerrado');render()},
   mreopen:()=>{const ag=AG(),ym=monthOf(S.date);if(!confirm(`¿Reabrir ${mesTxt(ym)}? El saldo deja de arrastrarse hasta que lo vuelvas a cerrar.`))return;ag.meses[ym].cerrado=false;save();render()},
   mprint:()=>window.print(),
+  gpadd:b=>{const m=mesInfo(AG(),b.dataset.ym);(m.pagos=m.pagos||[]).push({id:uid(),fecha:S.date,desc:'',monto:0});save();render()},
+  gpdel:b=>{const m=mesInfo(AG(),b.dataset.ym);if(!confirm('¿Quitar este pago?'))return;m.pagos.splice(+b.dataset.i,1);save();render()},
   ctaedit:()=>{S.ctaEdit=!S.ctaEdit;render()},
   ctaadd:()=>{cuentas().push({tit:'',sub:'',num:''});save();render()},
   ctadel:b=>{if(!confirm('¿Quitar esta cuenta?'))return;cuentas().splice(+b.dataset.i,1);save();render()},
@@ -1252,6 +1269,9 @@ const CHG={
   cq:t=>{const c=ensureC(AG(),S.date);c[t.dataset.k]=Math.max(0,pnum(t.value));save();render()},
   cl:t=>{const c=ensureC(AG(),S.date);const x=c[t.dataset.k][+t.dataset.i];x[t.dataset.f]=t.dataset.f==='monto'?pnum(t.value):t.value;save();render()},
   dfil:t=>{S.dFil=t.value;render()},
+  gpf:t=>{const x=mesInfo(AG(),t.dataset.ym).pagos[+t.dataset.i];let v=t.value.trim();if(/^\d{8}$/.test(v))v=v.slice(0,2)+'/'+v.slice(2,4)+'/'+v.slice(4);const f=parseDmy(v);if(!f){toast('Fecha inválida (dd/mm/aaaa)');t.value=dmy(x.fecha);return}x.fecha=f;save();render()},
+  gpd:t=>{mesInfo(AG(),t.dataset.ym).pagos[+t.dataset.i].desc=t.value.trim();save()},
+  gpm:t=>{mesInfo(AG(),t.dataset.ym).pagos[+t.dataset.i].monto=pnum(t.value);save();render()},
   cta:t=>{const c=cuentas()[+t.dataset.i];c[t.dataset.f]=t.value.trim();save()},
   mdl:t=>{const m=mesInfo(AG(),monthOf(S.date));if(!m||!m.desc)return;const x=m.desc[+t.dataset.i];x[t.dataset.f]=t.dataset.f==='monto'?pnum(t.value):t.value;save();render()},
   mrec:t=>{const m=ensureM(AG(),monthOf(S.date));m.recManual=pnum(t.value);save();render()},
