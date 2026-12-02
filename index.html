@@ -215,7 +215,7 @@ table.rend tr.gap td{border:none;height:14pt}
 </head>
 <body>
 <header>
-  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.35</small></h1></div>
+  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.36</small></h1></div>
   <div class="seg" id="agsel"></div>
   <div class="hsp"></div>
   <button class="icobtn" id="themebtn" data-a="theme" title="Modo claro / oscuro" aria-label="Cambiar entre modo claro y oscuro"></button>
@@ -963,7 +963,7 @@ function vCierreDia(){
   else if(D<fechaCaja()&&cc.exists)h+=`<div class="alert" data-keep>Este día todavía no está cerrado: sus números se recalculan si cambian premios, deudas, gastos o ventas. Cuando esté bien, tocá <b>"Cerrar el día"</b>. <button class="btn sm" data-a="cfreeze" style="margin-left:6px">Cerrar el día</button></div>`;
   else h+=`<div class="alert">Al terminar el día, tocá <b>"Cerrar el día"</b> (abajo) para que estos números queden fijos. Los premios pagados del día cuentan como efectivo hasta que se descuentan al día siguiente.</div>`;
   h+=`<div class="grid3"><div class="card"><h2>Ingresos<span class="sp"></span>${cc.pncAutoA&&cc.pncAutoP?'':`<button class="btn sm ghost" data-a="pnccopy" title="Copiar PNC del último cierre">Copiar PNC anterior</button>`}</h2><div class="lines">
-    ${cc.saldoPrev||isClosed(ag,prevYm(ym))?`<div class="ln"><span class="k click" data-a="cmode" data-k="mes">Saldo a favor de la gerenciadora <small>(${mesTxt(prevYm(ym))}, menos salarios y depósitos hasta hoy)</small></span><b>${fmt(cc.saldoPrev)}</b></div>`:''}
+    ${cc.saldoPrev||isClosed(ag,prevYm(ym))?`<div class="ln"><span class="k click" data-a="cmode" data-k="mes">Saldo a favor de la gerenciadora <small>(${mesTxt(prevYm(ym))}, menos salarios y depósitos hasta hoy)</small></span><b>${fmt(cc.saldoPrev)}</b></div>${(()=>{const G=gerSaldo(ag,prevYm(ym),D);return G&&(G.pagos||G.deps)?`<div class="ln" style="border-bottom:0;padding:2px 0 6px 14px;font-size:12.5px;color:var(--muted)"><span>Saldo de ${mesTxt(prevYm(ym))}: ${fmt(G.base)}${G.pagos?` · − salarios y pagos: ${fmt(G.pagos)}`:''}${G.deps?` · − depósitos a la gerenciadora: ${fmt(G.deps)}`:''}</span><span></span></div>`:''})()}`:''}
     <div class="ln"><span class="k">PNC ${mesTxt(ym).split(' ')[0]} <small>${cc.frozen?'(fijo · se puede corregir)':cc.pncAutoA?'(automático desde Premios)':'(mes actual)'}</small></span>${cc.frozen?money('snapv',cc.pncAct,'data-k="pncAct" data-keep'):cc.pncAutoA?`<b class="click" data-a="tab" data-k="premios">${fmt(cc.pncAct)}</b>`:money('cf',c.pncAct,'data-k="pncAct"')}</div>
     <div class="ln"><span class="k">PNC ${mesTxt(prevYm(ym)).split(' ')[0]} <small>${cc.frozen?'(fijo · se puede corregir)':cc.pncAutoP?((ag.pncDep[prevYm(ym)]&&ag.pncDep[prevYm(ym)].fecha<=D)?'(depositado)':'(automático desde Premios)'):'(mes anterior)'}</small></span>${cc.frozen?money('snapv',cc.pncAnt,'data-k="pncAnt" data-keep'):cc.pncAutoP?`<b class="click" data-a="tab" data-k="premios">${fmt(cc.pncAnt)}</b>`:money('cf',c.pncAnt,'data-k="pncAnt"')}</div>
     <div class="ln"><span class="k">Comisiones del mes <small>(automático, hasta el ${dm(D)})</small></span><b>${fmt(cc.comMes)}</b></div>
