@@ -215,7 +215,7 @@ table.rend tr.gap td{border:none;height:14pt}
 </head>
 <body>
 <header>
-  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.36</small></h1></div>
+  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.37</small></h1></div>
   <div class="seg" id="agsel"></div>
   <div class="hsp"></div>
   <button class="icobtn" id="themebtn" data-a="theme" title="Modo claro / oscuro" aria-label="Cambiar entre modo claro y oscuro"></button>
@@ -257,7 +257,7 @@ const MES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Se
 const dowOf=s=>DOW[fromIso(s).getDay()];
 const mesTxt=ym=>{const[y,m]=ym.split('-').map(Number);return MES[m-1]+' '+y};
 function parseDmy(t){const m=String(t).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);if(!m)return null;let[,d,mo,y]=m.map(Number);if(y<100)y+=2000;const dt=new Date(y,mo-1,d);if(dt.getFullYear()!==y||dt.getMonth()!==mo-1||dt.getDate()!==d)return null;return iso(dt)}
-function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2200)}
+function toast(t,ms){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),ms||2200)}
 function maskDate(inp,cb){
   inp.addEventListener('input',()=>{const d=inp.value.replace(/\D/g,'').slice(0,8);let o=d.slice(0,2);if(d.length>2)o+='/'+d.slice(2,4);if(d.length>4)o+='/'+d.slice(4);inp.value=o;if(d.length===8){const v=parseDmy(o);if(v)cb(v);else toast('Fecha inválida')}});
   inp.addEventListener('keydown',e=>{if(e.key==='Enter'){const v=parseDmy(inp.value);if(v)cb(v);else toast('Fecha inválida')}});
@@ -1003,7 +1003,7 @@ function vDeudas(mode){
    <button class="btn" data-a="dadd" style="align-self:flex-end">${tipo==='deuda'?'Registrar deuda':'Registrar pago'}</button></div></div>`;
   const cf=S.dCobF||'';
   h+=`<div class="card"><div class="row"><b>Ver cobrador:</b><span class="tabsmall"><button class="${!cf?'on':''}" data-a="dcobf" data-k="">Todos</button>${ag.cobradores.map(c=>`<button class="${cf===c.name?'on':''}" data-a="dcobf" data-k="${esc(c.name)}">${esc(c.name)}</button>`).join('')}</span><span class="hsp" style="flex:1"></span>${esP?`<span class="note">Elegí un cobrador para ver solo los pagos de sus corredores.</span>`:cf?`<button class="btn" data-a="dwa" style="background:#25a244;border-color:#25a244">Enviar deudas de ${esc(cf.split(' ')[0])} por WhatsApp</button>`:`<span class="note">Elegí un cobrador para ver solo sus corredores y enviarle sus deudas por WhatsApp.</span>`}</div></div>`;
-  const sal=deudaSaldos(ag,D).filter(o=>!cf||o.cobrador===cf);const posteriores=ag.deudas.filter(x=>x.fecha>D).length;const ab=sal.filter(o=>o.saldo>0).sort((a,b)=>b.saldo-a.saldo);
+  const sal=deudaSaldos(ag,D).filter(o=>!cf||o.cobrador===cf);const posteriores=ag.deudas.filter(x=>x.fecha>D).length;const ab=sal.filter(o=>o.saldo>0).sort((a,b)=>b.saldo-a.saldo);const fav=sal.filter(o=>o.saldo<0).sort((a,b)=>a.saldo-b.saldo);
   const porCob={};ab.forEach(o=>porCob[o.cobrador]=(porCob[o.cobrador]||0)+o.saldo);
   const corrs=new Set(sal.map(o=>o.corredor));const fil=S.dFil.trim();
   const mov=ag.deudas.filter(x=>(!cf||corrs.has(String(x.corredor).trim()))&&(fil?String(x.corredor).trim()===fil:x.fecha.startsWith(ym))).sort((a,b)=>b.fecha.localeCompare(a.fecha));
@@ -1011,7 +1011,7 @@ function vDeudas(mode){
   if(esP){const pc={};movP.forEach(x=>{const o=pc[x.cobrador]=pc[x.cobrador]||{n:0,t:0};o.n++;o.t+=x.monto||0});const hoy=movP.filter(x=>x.fecha===D);
     h+=`<div class="kpis">${kpi(fil?'Pagos del corredor '+esc(fil):`Pagos de ${mesTxt(ym)}`,gs(sumL(movP)),`${movP.length} pagos`)}${kpi(`Pagos del ${dm(D)}`,gs(sumL(hoy)),`${hoy.length} pagos`)}${kpi(`Saldo pendiente al ${dm(D)}`,gs(ab.reduce((s,o)=>s+o.saldo,0)),`${ab.length} corredores con saldo`)}${Object.entries(pc).map(([c,o])=>kpi(esc(c),gs(o.t),`${o.n} pagos`)).join('')}</div>`;}
   else h+=`<div class="kpis">${kpi(`Total adeudado al ${dm(D)}`,gs(ab.reduce((s,o)=>s+o.saldo,0)),`${ab.length} corredores con saldo`)}${Object.entries(porCob).map(([c,v])=>kpi(esc(c),gs(v))).join('')}</div>`;
-  h+=`<div class="grid2"><div class="card"><h2>Saldos abiertos al ${dmy(D)}${posteriores?` <span class="badge warn" title="Movimientos con fecha posterior al ${dmy(D)} que no se cuentan acá">${posteriores} mov. posteriores</span>`:''}</h2><div class="tw"><table><thead><tr><th>Corredor</th><th class="tl">Cobrador</th><th>Deuda</th><th>Pagado</th><th>Saldo</th><th>Último mov.</th><th></th></tr></thead><tbody>${ab.map(o=>`<tr><td><b>${esc(o.corredor)}</b></td><td class="tl">${esc(o.cobrador)}</td><td>${fmt(o.deuda)}</td><td>${fmt(o.pagado)}</td><td class="neg"><b>${fmt(o.saldo)}</b></td><td>${dmy(o.last)}</td><td><button class="btn sm ghost" data-a="dsaldar" data-k="${esc(o.corredor)}">Saldar</button></td></tr>`).join('')||'<tr><td colspan="7" class="empty">Nadie debe nada</td></tr>'}</tbody></table></div></div>`;
+  h+=`<div class="grid2"><div class="card"><h2>Saldos abiertos al ${dmy(D)}${posteriores?` <span class="badge warn" title="Movimientos con fecha posterior al ${dmy(D)} que no se cuentan acá">${posteriores} mov. posteriores</span>`:''}</h2><div class="tw"><table><thead><tr><th>Corredor</th><th class="tl">Cobrador</th><th>Deuda</th><th>Pagado</th><th>Saldo</th><th>Último mov.</th><th></th></tr></thead><tbody>${ab.map(o=>`<tr><td><b>${esc(o.corredor)}</b></td><td class="tl">${esc(o.cobrador)}</td><td>${fmt(o.deuda)}</td><td>${fmt(o.pagado)}</td><td class="neg"><b>${fmt(o.saldo)}</b></td><td>${dmy(o.last)}</td><td><button class="btn sm ghost" data-a="dsaldar" data-k="${esc(o.corredor)}">Saldar</button></td></tr>`).join('')||'<tr><td colspan="7" class="empty">Nadie debe nada</td></tr>'}${fav.map(o=>`<tr><td><b>${esc(o.corredor)}</b></td><td class="tl">${esc(o.cobrador)}</td><td>${fmt(o.deuda)}</td><td>${fmt(o.pagado)}</td><td class="pos"><b>${fmt(-o.saldo)}</b></td><td>${dmy(o.last)}</td><td><span class="badge ok" title="Pagó más de lo que debía: las deudas nuevas se descuentan de este saldo">a favor</span></td></tr>`).join('')}</tbody></table></div>${fav.length?`<p class="note">Los corredores marcados "a favor" pagaron más de lo que debían; una deuda nueva primero se descuenta de ese saldo y recién después aparece como saldo abierto. Si un pago se cargó de más, corregilo en Pagos con el lápiz.</p>`:''}</div>`;
   if(!esP){const rk=[...sal].sort((a,b)=>b.n-a.n||b.deuda-a.deuda).slice(0,15);
   h+=`<div class="card"><h2>Corredores más recurrentes</h2><div class="tw"><table><thead><tr><th>#</th><th>Corredor</th><th class="tl">Cobrador</th><th>Veces</th><th>Total adeudado</th><th class="tl">Motivos</th></tr></thead><tbody>${rk.map((o,i)=>`<tr><td>${i+1}</td><td><b>${esc(o.corredor)}</b></td><td class="tl">${esc(o.cobrador)}</td><td><span class="badge ${o.n>=5?'bad':o.n>=3?'warn':''}">${o.n}</span></td><td>${fmt(o.deuda)}</td><td class="tl mut">${Object.entries(o.motivos).map(([m,n])=>esc(m)+' ×'+n).join(', ')}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">Sin registros</td></tr>'}</tbody></table></div></div></div>`;}
   else{const pc={};movP.forEach(x=>{const o=pc[x.cobrador]=pc[x.cobrador]||{n:0,t:0};o.n++;o.t+=x.monto||0});const pk=Object.keys(pc);
@@ -1231,7 +1231,9 @@ const ACT={
   dadd:()=>{const ag=AG();const corr=$('#dcorr').value.trim();const monto=pnum($('#fmonto').value);if(!corr){toast('Ingresá el N° de corredor');$('#dcorr').focus();return}if(!monto){toast('Ingresá el monto');$('#fmonto').focus();return}
     const tipo=S.dTipo||'deuda';S.dCob=$('#dcob').value;
     ag.deudas.push({id:uid(),fecha:S.date,cobrador:S.dCob,corredor:corr,tipo,motivo:tipo==='pago'?'Pago':$('#dmot').value,monto,ref:$('#dref').value.trim()});
-    S.dCorr='';save();toast(tipo==='pago'?'Pago registrado':'Deuda registrada');render();$('#dcorr').focus()},
+    if(S.dFil&&S.dFil.trim()!==corr)S.dFil='';if(S.dCobF&&S.dCobF!==S.dCob)S.dCobF='';
+    const so=deudaSaldos(ag,S.date).find(o=>o.corredor===corr);const sv=so?so.saldo:0;
+    S.dCorr='';save();toast(`${tipo==='pago'?'Pago registrado':'Deuda registrada'} · corredor ${corr}: `+(sv>0?`debe ${gs(sv)}`:sv<0?`queda ${gs(-sv)} a favor`:'saldo en 0'),4500);render();$('#dcorr').focus()},
   dsaldar:b=>{const ag=AG();const o=deudaSaldos(ag).find(x=>x.corredor===b.dataset.k);if(!o||o.saldo<=0)return;if(!confirm(`¿Registrar pago de ${gs(o.saldo)} del corredor ${o.corredor} con fecha ${dmy(S.date)}?`))return;
     ag.deudas.push({id:uid(),fecha:S.date,cobrador:o.cobrador,corredor:o.corredor,tipo:'pago',motivo:'Pago',monto:o.saldo,ref:'Saldado'});save();render()},
   dedit:b=>{const ag=AG();const x=ag.deudas.find(y=>y.id===b.dataset.id);if(!x)return;const f=prompt('Fecha del movimiento (dd/mm/aaaa)',dmy(x.fecha));if(f===null)return;const nf=parseDmy(f);if(!nf){alert('Fecha inválida');return}
