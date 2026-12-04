@@ -221,7 +221,7 @@ table.rend tr.gap td{border:none;height:14pt}
 </head>
 <body>
 <header>
-  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.41</small></h1></div>
+  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.42</small></h1></div>
   <div class="seg" id="agsel"></div>
   <div class="hsp"></div>
   <button class="icobtn" id="themebtn" data-a="theme" title="Modo claro / oscuro" aria-label="Cambiar entre modo claro y oscuro"></button>
@@ -915,13 +915,6 @@ function metasPrintHtml(){const ag=AG(),ym=monthOf(S.date),M=metasCalc(ag,ym),m=
   <h4>COMISIÓN RK POR COBRADOR · Tasa aplicada: ${tasaTxt}</h4><table><tr class="h"><td class="l">Cobrador</td><td>Partic.</td><td>Venta bruta Quiniela</td>${ag.rk.tiers.map(t=>`<td>Meta ${pf(t.pct)}%</td>`).join('')}<td>Tasa</td><td>Comisión RK</td></tr>
   ${M.cobs.map(c=>`<tr><td class="l">${esc(c.name)}</td><td>${pf(c.share)}%</td><td>${f(c.rec)}</td>${c.tiers.map((t,i)=>`<td>${fmt(t.meta)}${c.lvl>i?' ✓':''}</td>`).join('')}<td>${pf(c.pct)}%</td><td><b>${f(c.com)}</b></td></tr>`).join('')}
   <tr class="t"><td class="l">TOTAL</td><td></td><td>${f(M.sumRec)}</td>${ag.rk.tiers.map(()=>'<td></td>').join('')}<td></td><td>${f(M.totalRK)}</td></tr></table>
-  <h4>DISTRIBUCIÓN DE LO GENERADO</h4><table style="width:62%">
-   <tr><td class="l">Comisión agencia Quiniela (${pf(ag.comAgPct)}%)</td><td><b>${f(M.comAg)}</b></td></tr>
-   <tr><td class="l">Cobradores (RK) · ${pctTxt(M.pCob)}</td><td>${f(M.totalRK)}</td></tr>
-   <tr><td class="l">Agencia · ${pctTxt(M.pAg)}</td><td>${f(M.comAg-M.totalRK)}</td></tr>
-   <tr><td class="l">Sueldos + gastos (estimado ${pf(ag.sueldosPct)}%)</td><td>${f(M.comAg*M.pSG)}</td></tr>
-   <tr><td class="l">Gastos reales cargados del mes${M.comAg?' · '+pctTxt(M.gastosMes/M.comAg):''}</td><td>${f(M.gastosMes)}</td></tr>
-   <tr class="t"><td class="l">Accionistas · ${pctTxt(M.pAcc)}</td><td>${f(M.comAg*M.pAcc)}</td></tr></table>
   <h4>ESCALA DE METAS DE LA AGENCIA</h4><table><tr class="h"><td class="l">Meta</td><td>%</td><td>Total comisión</td>${ag.cobradores.map(c=>`<td>${esc(c.name.split(' ')[0])} ${pf(c.share)}%</td>`).join('')}</tr>${M.escala.map((e,i)=>{const tc=e.meta*e.pct/100;return`<tr${i===M.reached?' class="t"':''}><td class="l">${fmt(e.meta)}${i===M.reached?' ✓':''}</td><td>${pf(e.pct)}%</td><td>${f(tc)}</td>${ag.cobradores.map(c=>`<td>${f(tc*(+c.share||0)/100)}</td>`).join('')}</tr>`}).join('')}</table>
   ${firm([...ag.cobradores.map(c=>c.name),'Administrador','Auditor'])}</div>`;
   const pages=[p1];
@@ -1088,6 +1081,11 @@ function vMetas(){
   }
   const sa=M.rec-M.sumRec;
   h+=`</tbody><tfoot><tr><td>Total</td><td></td><td>${fmt(M.sumRec)}</td><td></td>${ag.rk.tiers.map(()=>'<td></td>').join('')}<td></td><td>${fmt(M.totalRK)}</td><td></td></tr></tfoot></table></div>${M.sumRec?cmpHtml(ag,ym,M,sa):''}</div>`;
+  // comisión menos deudas
+  {const fin=ym+'-'+pad(daysInMonth(ym));const sal=deudaSaldos(ag,fin);
+   const rows=M.cobs.map(c=>{const d=sal.filter(o=>o.cobrador===c.name&&o.saldo>0).reduce((s,o)=>s+o.saldo,0);const com=Math.round(c.com);return{name:c.name,com,d,fac:com-d}});
+   const T=k=>rows.reduce((s,r)=>s+r[k],0);
+   h+=`<div class="card"><h2>${I('receipt')}Monto a facturar por cobrador · ${mesTxt(ym)}</h2><div class="tw"><table><thead><tr><th>Cobrador</th><th>Comisión RK</th><th>− Deudas al ${dmy(fin)}</th><th>A facturar</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.name)}</td><td>${fmt(r.com)}</td><td>${r.d?fmt(r.d):'0'}</td><td><b class="${r.fac<0?'neg':''}" style="font-size:15px">${fmt(r.fac)}</b></td></tr>`).join('')}</tbody><tfoot><tr><td>Total</td><td>${fmt(T('com'))}</td><td>${fmt(T('d'))}</td><td>${fmt(T('fac'))}</td></tr></tfoot></table></div><p class="note">Deudas: saldo abierto de los corredores de cada cobrador al ${dmy(fin)}, según la pestaña Deudas.${rows.some(r=>r.fac<0)?' Un monto en rojo significa que las deudas superan la comisión.':''}</p></div>`;}
   // distribución
   h+=`<div class="grid2"><div class="card"><h2>Distribución de lo generado</h2><div class="lines">
    <div class="ln"><span class="k">Comisión agencia Quiniela (${pf(ag.comAgPct)}%)</span><b>${gs(M.comAg)}</b></div>
