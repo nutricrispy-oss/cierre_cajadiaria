@@ -182,6 +182,12 @@ body.pdfmode #printArea{position:fixed;left:0;top:0;z-index:-1}
 .pdoc .nota{border:0.75pt solid #999;padding:4pt;min-height:24pt}
 .pdoc .firmas{display:flex;justify-content:space-around;margin-top:40pt}
 .pdoc .firmas div{border-top:0.75pt solid #000;width:180pt;text-align:center;padding-top:3pt}
+.pdoc .firmas.n{display:grid;grid-template-columns:repeat(3,1fr);gap:38pt 18pt;margin-top:44pt;justify-items:center}
+.pdoc .firmas.n div{width:150pt;font-size:9pt}
+.pdoc .kp{display:grid;grid-template-columns:repeat(5,1fr);gap:5pt;margin-bottom:4pt}
+.pdoc .kp div{border:0.75pt solid #000;padding:4pt 5pt;display:flex;flex-direction:column;gap:1pt}
+.pdoc .kp small{font-size:7.5pt;text-transform:uppercase}.pdoc .kp b{font-size:11pt}.pdoc .kp em{font-style:normal;font-size:7.5pt}
+.pdoc .bar{height:9pt;border:0.75pt solid #000;-webkit-print-color-adjust:exact;print-color-adjust:exact}.pdoc .bar i{display:block;height:100%;background:#555}
 body.printing #printArea{display:block;position:absolute;left:-10000px;top:0}
 .page{width:210mm;height:297mm;padding:7mm 7mm 6mm;box-sizing:border-box;overflow:hidden;background:#fff;color:#000;break-after:page;page-break-after:always}
 .page:last-child{break-after:auto;page-break-after:auto}
@@ -215,7 +221,7 @@ table.rend tr.gap td{border:none;height:14pt}
 </head>
 <body>
 <header>
-  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.40</small></h1></div>
+  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.41</small></h1></div>
   <div class="seg" id="agsel"></div>
   <div class="hsp"></div>
   <button class="icobtn" id="themebtn" data-a="theme" title="Modo claro / oscuro" aria-label="Cambiar entre modo claro y oscuro"></button>
@@ -595,7 +601,7 @@ const SHEETS={
   res:()=>{const ag=AG(),P=periodo();return{pages:[resPrintHtml()],title:`Resumen ${ag.name} · ${P.lbl}`,fname:`Resumen_${ag.code}_${P.a}_${P.b}.pdf`}},
   cierre:()=>{const ag=AG();return{pages:[cierrePrintHtml(ag,S.date)],title:`Cierre de caja ${ag.name} · ${dmy(S.date)}`,fname:`Cierre_${ag.code}_${S.date}.pdf`}},
   dep:()=>({pages:[depPrintHtml(S.date)],title:`Depósitos y conteo · ${dmy(S.date)}`,fname:`Depositos_${S.date}.pdf`}),
-  metas:()=>{const ag=AG(),ym=monthOf(S.date);return{pages:metasPrintHtml(),title:`Comisión RK por cobrador ${ag.name} · ${mesTxt(ym)}`,fname:`Comision_RK_${ag.code}_${ym}.pdf`}},
+  metas:()=>{const ag=AG(),ym=monthOf(S.date);return{pages:metasPrintHtml(),title:`Metas y comisiones ${ag.name} · ${mesTxt(ym)}`,fname:`Metas_${ag.code}_${ym}.pdf`}},
   prem:()=>{const ag=AG();return{pages:[premResPrintHtml()],title:`Resumen de premios (PNC) ${ag.name} · al ${dmy(S.date)}`,fname:`Premios_PNC_${ag.code}_${S.date}.pdf`}}};
 function loadScript(src){return new Promise((res,rej)=>{if(document.querySelector(`script[src="${src}"]`)&&loadScript.ok[src])return res();const sc=document.createElement('script');sc.src=src;sc.onload=()=>{loadScript.ok[src]=1;res()};sc.onerror=()=>rej(new Error('No se pudo cargar una librería (¿sin internet?)'));document.head.appendChild(sc)})}loadScript.ok={};
 async function sheetPdf(pagesHtml){await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
@@ -897,18 +903,34 @@ function premResPrintHtml(){const ag=AG(),D=S.date,ym=monthOf(D),pym=prevYm(ym),
     const dp=ag.pncDep[k];return`<h4>RESUMEN ${mesTxt(k).toUpperCase()}</h4><table><tr class="h"><td class="l">Fecha</td><td>Total premios</td><td>Pagados</td><td>No pagados</td></tr>${rows.join('')||'<tr><td class="l" colspan="4">Sin premios</td></tr>'}<tr class="t"><td class="l">TOTAL</td><td>${f(T)}</td><td>${f(Pg)}</td><td>${f(T-Pg)}</td></tr></table>${dp?`<div class="nota" style="margin-top:6pt">Depósito PNC: ${f(dp.monto)} el ${dmy(dp.fecha)}${dp.nota?' · '+esc(dp.nota):''}</div>`:''}`};
   return`<div class="pdoc"><div class="ph"><div><div class="pt">PREMIOS · RESUMEN PNC</div><div>${esc(ag.name)}</div></div><div style="text-align:right"><div class="pt">al ${dmy(D)}</div><div>Impreso el ${new Date().toLocaleString('es-PY')}</div></div></div>
   <div class="g2" style="align-items:start"><div>${tab(pym)}</div><div>${tab(ym)}</div></div><div class="firmas"><div>Responsable</div><div>Auditor</div></div></div>`}
-function metasPrintHtml(){const ag=AG(),ym=monthOf(S.date),M=metasCalc(ag,ym),f=v=>fmt(Math.round(v)),fin=ym+'-'+pad(daysInMonth(ym));
-  const head=sub=>`<div class="ph"><div><div class="pt">COMISIÓN RK POR COBRADOR${sub?' · '+sub:''}</div><div>${esc(ag.name)} · ${mesTxt(ym)}</div></div><div style="text-align:right"><div class="pt">al ${dmy(fin)}</div><div>Impreso el ${new Date().toLocaleString('es-PY')}</div></div></div>`;
-  const tasaTxt=M.tasaSrc==='manual'?`${pf(M.tasaAg)}% (fijada para el mes)`:M.tasaSrc==='meta'?`${pf(M.tasaAg)}% (meta alcanzada por la agencia, desde ${fmt(M.escala[M.reached].meta)})`:`tasa base ${pf(ag.rk.base)}% y meta individual`;
+function metasPrintHtml(){const ag=AG(),ym=monthOf(S.date),M=metasCalc(ag,ym),m=M.m,f=v=>fmt(Math.round(v)),fin=ym+'-'+pad(daysInMonth(ym));
+  const head=sub=>`<div class="ph"><div><div class="pt">${sub||'METAS Y COMISIONES DE COBRADORES'}</div><div>${esc(ag.name)} · ${mesTxt(ym)}</div></div><div style="text-align:right"><div class="pt">al ${dmy(fin)}</div><div>Impreso el ${new Date().toLocaleString('es-PY')}</div></div></div>`;
+  const firm=names=>`<div class="firmas n">${names.map(n=>`<div><span>${esc(n)}</span></div>`).join('')}</div>`;
+  const dpv=M.rec-M.prev,top=M.escala.length?M.escala[M.escala.length-1].meta:1;
+  const tasaTxt=M.tasaSrc==='manual'?`${pf(M.tasaAg)}% (fijada para el mes)`:M.tasaSrc==='meta'?`${pf(M.tasaAg)}% · meta alcanzada por la agencia (desde ${fmt(M.escala[M.reached].meta)})`:`tasa base ${pf(ag.rk.base)}% y meta individual`;
+  const kp=(l,v,s)=>`<div><small>${l}</small><b>${v}</b>${s?`<em>${s}</em>`:''}</div>`;
   const p1=`<div class="pdoc">${head('')}
-  <table><tr><td class="l">Venta de quiniela de la agencia en el mes</td><td><b>${f(M.rec)}</b></td></tr><tr><td class="l">Tasa aplicada</td><td><b>${tasaTxt}</b></td></tr></table>
-  <h4>COMISIÓN POR COBRADOR</h4><table><tr class="h"><td class="l">Cobrador</td><td>Partic.</td><td>Venta bruta Quiniela</td><td>Tasa</td><td>Comisión RK</td></tr>
-  ${M.cobs.map(c=>`<tr><td class="l">${esc(c.name)}</td><td>${pf(c.share)}%</td><td>${f(c.rec)}</td><td>${pf(c.pct)}%</td><td><b>${f(c.com)}</b></td></tr>`).join('')}
-  <tr class="t"><td class="l">TOTAL</td><td></td><td>${f(M.sumRec)}</td><td></td><td>${f(M.totalRK)}</td></tr></table>
-  <div class="firmas"><div>Responsable</div><div>Auditor</div></div></div>`;
+  <div class="kp">${kp('Recaudación Quiniela',gs(M.rec),m.recManual?'Valor manual':`Ventas cargadas: ${M.qd.days} días`)}${kp('Mes anterior',gs(M.prev),M.prev?`${dpv>=0?'+':''}${fmt(dpv)} (${dpv>=0?'+':''}${pctTxt(dpv/M.prev)})`:'')}${kp('Proyección fin de mes',gs(M.proy),M.rest?`Promedio ${gs(M.avg)}/día · faltan ${M.rest} días`:'Mes completo')}${kp('Meta alcanzada',M.reached>=0?`${pf(M.escala[M.reached].pct)}%`:'Ninguna',M.reached>=0?`desde ${fmt(M.escala[M.reached].meta)}`:'')}${kp('Próxima meta',M.next?fmt(M.next.meta):'—',M.next?`Falta ${gs(M.falta)}`:'Todas alcanzadas')}</div>
+  <h4>AVANCE HACIA LA META MÁXIMA</h4><div class="bar"><i style="width:${Math.min(M.rec/top*100,100)}%"></i></div><div style="display:flex;justify-content:space-between;font-size:8.5pt;margin-top:2pt"><span>${gs(M.rec)}</span><span>${pctTxt(M.rec/top)} de ${fmt(top)}</span></div>
+  <h4>COMISIÓN RK POR COBRADOR · Tasa aplicada: ${tasaTxt}</h4><table><tr class="h"><td class="l">Cobrador</td><td>Partic.</td><td>Venta bruta Quiniela</td>${ag.rk.tiers.map(t=>`<td>Meta ${pf(t.pct)}%</td>`).join('')}<td>Tasa</td><td>Comisión RK</td></tr>
+  ${M.cobs.map(c=>`<tr><td class="l">${esc(c.name)}</td><td>${pf(c.share)}%</td><td>${f(c.rec)}</td>${c.tiers.map((t,i)=>`<td>${fmt(t.meta)}${c.lvl>i?' ✓':''}</td>`).join('')}<td>${pf(c.pct)}%</td><td><b>${f(c.com)}</b></td></tr>`).join('')}
+  <tr class="t"><td class="l">TOTAL</td><td></td><td>${f(M.sumRec)}</td>${ag.rk.tiers.map(()=>'<td></td>').join('')}<td></td><td>${f(M.totalRK)}</td></tr></table>
+  <h4>DISTRIBUCIÓN DE LO GENERADO</h4><table style="width:62%">
+   <tr><td class="l">Comisión agencia Quiniela (${pf(ag.comAgPct)}%)</td><td><b>${f(M.comAg)}</b></td></tr>
+   <tr><td class="l">Cobradores (RK) · ${pctTxt(M.pCob)}</td><td>${f(M.totalRK)}</td></tr>
+   <tr><td class="l">Agencia · ${pctTxt(M.pAg)}</td><td>${f(M.comAg-M.totalRK)}</td></tr>
+   <tr><td class="l">Sueldos + gastos (estimado ${pf(ag.sueldosPct)}%)</td><td>${f(M.comAg*M.pSG)}</td></tr>
+   <tr><td class="l">Gastos reales cargados del mes${M.comAg?' · '+pctTxt(M.gastosMes/M.comAg):''}</td><td>${f(M.gastosMes)}</td></tr>
+   <tr class="t"><td class="l">Accionistas · ${pctTxt(M.pAcc)}</td><td>${f(M.comAg*M.pAcc)}</td></tr></table>
+  <h4>ESCALA DE METAS DE LA AGENCIA</h4><table><tr class="h"><td class="l">Meta</td><td>%</td><td>Total comisión</td>${ag.cobradores.map(c=>`<td>${esc(c.name.split(' ')[0])} ${pf(c.share)}%</td>`).join('')}</tr>${M.escala.map((e,i)=>{const tc=e.meta*e.pct/100;return`<tr${i===M.reached?' class="t"':''}><td class="l">${fmt(e.meta)}${i===M.reached?' ✓':''}</td><td>${pf(e.pct)}%</td><td>${f(tc)}</td>${ag.cobradores.map(c=>`<td>${f(tc*(+c.share||0)/100)}</td>`).join('')}</tr>`}).join('')}</table>
+  ${firm([...ag.cobradores.map(c=>c.name),'Administrador','Auditor'])}</div>`;
   const pages=[p1];
+  // detalle diario
+  let acc=0;const rows=[];for(let d=1;d<=daysInMonth(ym);d++){const k=ym+'-'+pad(d);const q=qOf(ag.ventas[k]);if(!q||!q.bruto)continue;acc+=q.bruto;rows.push(`<tr><td class="l">${DOW[fromIso(k).getDay()]} ${d}</td><td>${f(q.bruto)}</td><td>${q.cant?fmt(q.cant):''}</td><td>${q.prem?f(q.prem):''}</td><td>${q.cprem?fmt(q.cprem):''}</td><td>${q.prem?pctTxt(q.prem/q.bruto):''}</td><td>${f(acc)}</td></tr>`)}
+  if(rows.length)pages.push(`<div class="pdoc">${head('DETALLE DIARIO DE QUINIELA')}<table><tr class="h"><td class="l">Día</td><td>Bruto</td><td>Tickets</td><td>Premios</td><td>Cant. premios</td><td>% premios</td><td>Acumulado</td></tr>${rows.join('')}<tr class="t"><td class="l">TOTAL</td><td>${f(M.qd.s)}</td><td>${fmt(M.qd.tk)}</td><td>${f(M.qd.pr)}</td><td>${fmt(M.qd.cp)}</td><td>${M.qd.s&&M.qd.pr?pctTxt(M.qd.pr/M.qd.s):''}</td><td></td></tr></table>${firm(['Administrador','Auditor'])}</div>`);
+  // corredores por cobrador
   for(const c of M.cobs){const L=c.src==='detalle'?c.det.map(x=>({n:x.n,quin:x.quin||0,dias:''})):cobrosMesDet(ag,ym,c.name);if(!L.length)continue;const tq=L.reduce((s,x)=>s+x.quin,0);
-    pages.push(`<div class="pdoc">${head(esc(c.name).toUpperCase())}<table><tr class="h"><td class="l">Corredor</td><td>Días</td><td>Venta bruta Quiniela</td><td>Comisión (${pf(c.pct)}%)</td></tr>${L.map(x=>`<tr><td class="l">${esc(x.n)}</td><td>${x.dias}</td><td>${f(x.quin)}</td><td>${f(x.quin*c.pct/100)}</td></tr>`).join('')}<tr class="t"><td class="l">TOTAL · ${L.length} corredores</td><td></td><td>${f(tq)}</td><td>${f(tq*c.pct/100)}</td></tr></table>${c.src==='manual'?`<div class="nota" style="margin-top:6pt">La comisión del cobrador usa un monto manual de ${f(c.rec)}.</div>`:''}</div>`)}
+    pages.push(`<div class="pdoc">${head('CORREDORES · '+esc(c.name).toUpperCase())}<table><tr class="h"><td class="l">Corredor</td><td>Días</td><td>Venta bruta Quiniela</td><td>Comisión (${pf(c.pct)}%)</td></tr>${L.map(x=>`<tr><td class="l">${esc(x.n)}</td><td>${x.dias}</td><td>${f(x.quin)}</td><td>${f(x.quin*c.pct/100)}</td></tr>`).join('')}<tr class="t"><td class="l">TOTAL · ${L.length} corredores</td><td></td><td>${f(tq)}</td><td>${f(tq*c.pct/100)}</td></tr></table>${c.src==='manual'?`<div class="nota" style="margin-top:6pt">La comisión del cobrador usa un monto manual de ${f(c.rec)}.</div>`:''}${firm([c.name,'Administrador','Auditor'])}</div>`)}
   return pages}
 function orderedProds(ag,keys){const ks=new Set(keys);const out=ag.products.map(p=>p.name).filter(n=>ks.has(n));keys.forEach(k=>{if(!out.includes(k))out.push(k)});return out}
 
