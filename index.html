@@ -215,7 +215,7 @@ table.rend tr.gap td{border:none;height:14pt}
 </head>
 <body>
 <header>
-  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.39</small></h1></div>
+  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.40</small></h1></div>
   <div class="seg" id="agsel"></div>
   <div class="hsp"></div>
   <button class="icobtn" id="themebtn" data-a="theme" title="Modo claro / oscuro" aria-label="Cambiar entre modo claro y oscuro"></button>
@@ -595,6 +595,7 @@ const SHEETS={
   res:()=>{const ag=AG(),P=periodo();return{pages:[resPrintHtml()],title:`Resumen ${ag.name} · ${P.lbl}`,fname:`Resumen_${ag.code}_${P.a}_${P.b}.pdf`}},
   cierre:()=>{const ag=AG();return{pages:[cierrePrintHtml(ag,S.date)],title:`Cierre de caja ${ag.name} · ${dmy(S.date)}`,fname:`Cierre_${ag.code}_${S.date}.pdf`}},
   dep:()=>({pages:[depPrintHtml(S.date)],title:`Depósitos y conteo · ${dmy(S.date)}`,fname:`Depositos_${S.date}.pdf`}),
+  metas:()=>{const ag=AG(),ym=monthOf(S.date);return{pages:metasPrintHtml(),title:`Comisión RK por cobrador ${ag.name} · ${mesTxt(ym)}`,fname:`Comision_RK_${ag.code}_${ym}.pdf`}},
   prem:()=>{const ag=AG();return{pages:[premResPrintHtml()],title:`Resumen de premios (PNC) ${ag.name} · al ${dmy(S.date)}`,fname:`Premios_PNC_${ag.code}_${S.date}.pdf`}}};
 function loadScript(src){return new Promise((res,rej)=>{if(document.querySelector(`script[src="${src}"]`)&&loadScript.ok[src])return res();const sc=document.createElement('script');sc.src=src;sc.onload=()=>{loadScript.ok[src]=1;res()};sc.onerror=()=>rej(new Error('No se pudo cargar una librería (¿sin internet?)'));document.head.appendChild(sc)})}loadScript.ok={};
 async function sheetPdf(pagesHtml){await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
@@ -856,7 +857,7 @@ function resCalc(ag,a,b){const R={bruto:0,com:0,gastos:0,premPag:0,premCob:0,pre
     if(cc){R.nCierres++;R.difSum+=cc.dif;if(cc.frozen)R.nFrozen++}
     if(t.bruto||gt||cc||pc||tr)R.rows.push({d,bruto:t.bruto,com:t.com,gastos:gt,pp,pc,tr,dif:cc?cc.dif:null,frozen:cc&&cc.frozen})}
   R.deu=deudaTotal(ag,b);const DM=ag.deudas.filter(x=>x.fecha>=a&&x.fecha<=b);const dd=DM.filter(x=>x.tipo!=='pago'),dp=DM.filter(x=>x.tipo==='pago');R.dN=dd.length;R.dM=sumL(dd);R.pN=dp.length;R.pM=sumL(dp);const ym=monthOf(b);R.pncA=hasPrem(ag,ym)?pncCalc(ag,ym,b,false).saldo:0;R.pncP=hasPrem(ag,prevYm(ym))?pncCalc(ag,prevYm(ym),b,false).saldo:0;return R}
-function sheetBtns(k){return`<div class="row noprint" style="justify-content:flex-end;gap:8px"><button class="btn ghost" data-a="sprint" data-k="${k}">${I('printer')}Imprimir</button><button class="btn ghost" data-a="smail" data-k="${k}">${I('mail')}Enviar por mail</button></div>`}
+function sheetBtns(k){return`<div class="row noprint" style="justify-content:flex-end;gap:8px"><button class="btn ghost" data-a="sprint" data-k="${k}">${I('printer')}Imprimir</button><button class="btn ghost" data-a="spdf" data-k="${k}">${I('upload')}Guardar PDF</button><button class="btn ghost" data-a="smail" data-k="${k}">${I('mail')}Enviar por mail</button></div>`}
 function vResumen(){
   const ag=AG(),P=periodo(),R=resCalc(ag,P.a,P.b);
   const segs=[['dia','Día'],['semana','Semana'],['mes','Mes'],['rango','Rango']].map(([k,l])=>`<button class="${P.p===k?'on':''}" data-a="rper" data-k="${k}">${l}</button>`).join('');
@@ -896,6 +897,19 @@ function premResPrintHtml(){const ag=AG(),D=S.date,ym=monthOf(D),pym=prevYm(ym),
     const dp=ag.pncDep[k];return`<h4>RESUMEN ${mesTxt(k).toUpperCase()}</h4><table><tr class="h"><td class="l">Fecha</td><td>Total premios</td><td>Pagados</td><td>No pagados</td></tr>${rows.join('')||'<tr><td class="l" colspan="4">Sin premios</td></tr>'}<tr class="t"><td class="l">TOTAL</td><td>${f(T)}</td><td>${f(Pg)}</td><td>${f(T-Pg)}</td></tr></table>${dp?`<div class="nota" style="margin-top:6pt">Depósito PNC: ${f(dp.monto)} el ${dmy(dp.fecha)}${dp.nota?' · '+esc(dp.nota):''}</div>`:''}`};
   return`<div class="pdoc"><div class="ph"><div><div class="pt">PREMIOS · RESUMEN PNC</div><div>${esc(ag.name)}</div></div><div style="text-align:right"><div class="pt">al ${dmy(D)}</div><div>Impreso el ${new Date().toLocaleString('es-PY')}</div></div></div>
   <div class="g2" style="align-items:start"><div>${tab(pym)}</div><div>${tab(ym)}</div></div><div class="firmas"><div>Responsable</div><div>Auditor</div></div></div>`}
+function metasPrintHtml(){const ag=AG(),ym=monthOf(S.date),M=metasCalc(ag,ym),f=v=>fmt(Math.round(v)),fin=ym+'-'+pad(daysInMonth(ym));
+  const head=sub=>`<div class="ph"><div><div class="pt">COMISIÓN RK POR COBRADOR${sub?' · '+sub:''}</div><div>${esc(ag.name)} · ${mesTxt(ym)}</div></div><div style="text-align:right"><div class="pt">al ${dmy(fin)}</div><div>Impreso el ${new Date().toLocaleString('es-PY')}</div></div></div>`;
+  const tasaTxt=M.tasaSrc==='manual'?`${pf(M.tasaAg)}% (fijada para el mes)`:M.tasaSrc==='meta'?`${pf(M.tasaAg)}% (meta alcanzada por la agencia, desde ${fmt(M.escala[M.reached].meta)})`:`tasa base ${pf(ag.rk.base)}% y meta individual`;
+  const p1=`<div class="pdoc">${head('')}
+  <table><tr><td class="l">Venta de quiniela de la agencia en el mes</td><td><b>${f(M.rec)}</b></td></tr><tr><td class="l">Tasa aplicada</td><td><b>${tasaTxt}</b></td></tr></table>
+  <h4>COMISIÓN POR COBRADOR</h4><table><tr class="h"><td class="l">Cobrador</td><td>Partic.</td><td>Venta bruta Quiniela</td><td>Tasa</td><td>Comisión RK</td></tr>
+  ${M.cobs.map(c=>`<tr><td class="l">${esc(c.name)}</td><td>${pf(c.share)}%</td><td>${f(c.rec)}</td><td>${pf(c.pct)}%</td><td><b>${f(c.com)}</b></td></tr>`).join('')}
+  <tr class="t"><td class="l">TOTAL</td><td></td><td>${f(M.sumRec)}</td><td></td><td>${f(M.totalRK)}</td></tr></table>
+  <div class="firmas"><div>Responsable</div><div>Auditor</div></div></div>`;
+  const pages=[p1];
+  for(const c of M.cobs){const L=c.src==='detalle'?c.det.map(x=>({n:x.n,quin:x.quin||0,dias:''})):cobrosMesDet(ag,ym,c.name);if(!L.length)continue;const tq=L.reduce((s,x)=>s+x.quin,0);
+    pages.push(`<div class="pdoc">${head(esc(c.name).toUpperCase())}<table><tr class="h"><td class="l">Corredor</td><td>Días</td><td>Venta bruta Quiniela</td><td>Comisión (${pf(c.pct)}%)</td></tr>${L.map(x=>`<tr><td class="l">${esc(x.n)}</td><td>${x.dias}</td><td>${f(x.quin)}</td><td>${f(x.quin*c.pct/100)}</td></tr>`).join('')}<tr class="t"><td class="l">TOTAL · ${L.length} corredores</td><td></td><td>${f(tq)}</td><td>${f(tq*c.pct/100)}</td></tr></table>${c.src==='manual'?`<div class="nota" style="margin-top:6pt">La comisión del cobrador usa un monto manual de ${f(c.rec)}.</div>`:''}</div>`)}
+  return pages}
 function orderedProds(ag,keys){const ks=new Set(keys);const out=ag.products.map(p=>p.name).filter(n=>ks.has(n));keys.forEach(k=>{if(!out.includes(k))out.push(k)});return out}
 
 /* ====================== VENTAS ====================== */
@@ -1042,6 +1056,7 @@ function vMetas(){
   h+=`<div class="card"><h2>Avance hacia la meta máxima</h2><div class="prog"><i style="width:${Math.min(M.rec/top*100,100)}%"></i></div><div class="row note" style="justify-content:space-between;margin-top:4px"><span>${gs(M.rec)}</span><span>${pctTxt(M.rec/top)} de ${fmt(top)}</span></div>
    <div class="row" style="margin-top:12px"><label>Recaudación manual (opcional)${money('mrec',m.recManual)}</label><label>Mes anterior manual (opcional)${money('mprev',m.prevManual)}</label><span class="note">Dejalos vacíos para usar lo que se cargó en Ventas.</span></div></div>`;
   // cobradores
+  h+=sheetBtns('metas');
   h+=`<div class="card"><h2>Comisión RK por cobrador<span class="sp"></span><label class="row" style="font-size:12.5px;color:var(--muted);gap:6px">Tasa del mes<input class="pct" inputmode="decimal" data-c="mtasa" value="${m.tasa!=null?pf(m.tasa):''}" placeholder="${M.tasaAg!=null?pf(M.tasaAg):pf(ag.rk.base)}">%</label></h2>
   <div class="alert ok" style="margin-bottom:10px">${M.tasaSrc==='manual'?`Tasa aplicada a todos los cobradores: <b>${pf(M.tasaAg)}%</b> (cargada a mano para ${mesTxt(ym)}). Borrá el campo "Tasa del mes" para volver a la automática.`:M.tasaSrc==='meta'?`Tasa aplicada a todos los cobradores: <b>${pf(M.tasaAg)}%</b>, la meta que alcanzó la agencia en ${mesTxt(ym)} (venta de quiniela ${fmt(M.rec)}, desde ${fmt(M.escala[M.reached].meta)}). Podés cambiarla en "Tasa del mes".`:`La agencia todavía no alcanzó ninguna meta de la escala: se usa la tasa base ${pf(ag.rk.base)}% y la meta individual de cada cobrador. Podés fijar la tasa en "Tasa del mes".`}</div><div class="tw"><table><thead><tr><th>Cobrador</th><th>Partic.</th><th>Venta bruta Quiniela</th><th>Monto manual <span class="note">(opcional)</span></th>${ag.rk.tiers.map(t=>`<th>Meta ${pf(t.pct)}%</th>`).join('')}<th>Tasa</th><th>Comisión RK</th><th></th></tr></thead><tbody>`;
   for(const c of M.cobs){h+=`<tr><td>${esc(c.name)}${c.src==='detalle'?` <span class="badge">${c.det.length} corr.</span>`:c.src==='cobros'?` <span class="badge ok">de Cobros · ${c.cobDays} días</span>`:''}</td><td>${pf(c.share)}%</td><td><b style="font-size:15px">${fmt(c.rec)}</b><div class="note">${c.src==='manual'?'monto manual':c.src==='detalle'?'detalle pegado':c.src==='cobros'?'suma de B. Quiniela':'sin datos'}</div></td><td>${money('mcr',c.manual?c.rec:0,`data-n="${esc(c.name)}" placeholder="—"`)}</td>${c.tiers.map((t,i)=>`<td class="${c.lvl>i?'pos':''}">${fmt(t.meta)}${c.lvl>i?' ✓':''}</td>`).join('')}<td><b>${pf(c.pct)}%</b></td><td><b>${fmt(c.com)}</b><div class="note">${fmt(c.rec)} × ${pf(c.pct)}%</div>${c.next?`<div class="note">falta ${fmt(c.falta)} p/ ${pf(c.next.pct)}%</div>`:''}</td><td style="white-space:nowrap"><button class="btn sm ghost" data-a="mdet" data-n="${esc(c.name)}">${S.metaDet===c.name?'Ocultar':'Ver'} corredores</button> <button class="btn sm ghost" data-a="mpaste" data-n="${esc(c.name)}">Pegar detalle</button></td></tr>`;
@@ -1158,6 +1173,7 @@ const ACT={
   dprint:()=>printPages([depPrintHtml(S.date)]),
   sprint:b=>printPages(SHEETS[b.dataset.k]().pages),
   smail:b=>sendSheet(b.dataset.k),
+  spdf:async b=>{const sh=SHEETS[b.dataset.k]();b.disabled=true;toast('Generando PDF…',8000);try{const blob=await sheetPdf(sh.pages);const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=sh.fname;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('PDF guardado: '+sh.fname,3500)}catch(e){alert('No se pudo generar el PDF: '+e.message)}finally{b.disabled=false}},
   rper:b=>{S.rper=b.dataset.k;if(S.rper==='rango'&&!S.rDesde){S.rDesde=monthOf(S.date)+'-01';S.rHasta=S.date}render()},
   rstep:b=>{const n=+b.dataset.k,p=S.rper||'dia';if(p==='dia')S.date=addDays(S.date,n);else if(p==='semana')S.date=addDays(S.date,7*n);else{const[y,m]=monthOf(S.date).split('-').map(Number);const dt=new Date(y,m-1+n,1);S.date=iso(dt)}render()},
   rgo:b=>{S.date=b.dataset.d;S.rper='dia';render();scrollTo(0,0)},
