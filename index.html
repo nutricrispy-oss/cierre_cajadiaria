@@ -221,7 +221,7 @@ table.rend tr.gap td{border:none;height:14pt}
 </head>
 <body>
 <header>
-  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.42</small></h1></div>
+  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.43</small></h1></div>
   <div class="seg" id="agsel"></div>
   <div class="hsp"></div>
   <button class="icobtn" id="themebtn" data-a="theme" title="Modo claro / oscuro" aria-label="Cambiar entre modo claro y oscuro"></button>
@@ -903,6 +903,9 @@ function premResPrintHtml(){const ag=AG(),D=S.date,ym=monthOf(D),pym=prevYm(ym),
     const dp=ag.pncDep[k];return`<h4>RESUMEN ${mesTxt(k).toUpperCase()}</h4><table><tr class="h"><td class="l">Fecha</td><td>Total premios</td><td>Pagados</td><td>No pagados</td></tr>${rows.join('')||'<tr><td class="l" colspan="4">Sin premios</td></tr>'}<tr class="t"><td class="l">TOTAL</td><td>${f(T)}</td><td>${f(Pg)}</td><td>${f(T-Pg)}</td></tr></table>${dp?`<div class="nota" style="margin-top:6pt">Depósito PNC: ${f(dp.monto)} el ${dmy(dp.fecha)}${dp.nota?' · '+esc(dp.nota):''}</div>`:''}`};
   return`<div class="pdoc"><div class="ph"><div><div class="pt">PREMIOS · RESUMEN PNC</div><div>${esc(ag.name)}</div></div><div style="text-align:right"><div class="pt">al ${dmy(D)}</div><div>Impreso el ${new Date().toLocaleString('es-PY')}</div></div></div>
   <div class="g2" style="align-items:start"><div>${tab(pym)}</div><div>${tab(ym)}</div></div><div class="firmas"><div>Responsable</div><div>Auditor</div></div></div>`}
+function factCalc(ag,ym,M){const fin=ym+'-'+pad(daysInMonth(ym));const sal=deudaSaldos(ag,fin);
+  const rows=M.cobs.map(c=>{const d=sal.filter(o=>o.cobrador===c.name&&o.saldo>0).reduce((s,o)=>s+o.saldo,0);const com=Math.round(c.com);return{name:c.name,com,d,fac:com-d}});
+  return{fin,rows,T:k=>rows.reduce((s,r)=>s+r[k],0)}}
 function metasPrintHtml(){const ag=AG(),ym=monthOf(S.date),M=metasCalc(ag,ym),m=M.m,f=v=>fmt(Math.round(v)),fin=ym+'-'+pad(daysInMonth(ym));
   const head=sub=>`<div class="ph"><div><div class="pt">${sub||'METAS Y COMISIONES DE COBRADORES'}</div><div>${esc(ag.name)} · ${mesTxt(ym)}</div></div><div style="text-align:right"><div class="pt">al ${dmy(fin)}</div><div>Impreso el ${new Date().toLocaleString('es-PY')}</div></div></div>`;
   const firm=names=>`<div class="firmas n">${names.map(n=>`<div><span>${esc(n)}</span></div>`).join('')}</div>`;
@@ -916,6 +919,7 @@ function metasPrintHtml(){const ag=AG(),ym=monthOf(S.date),M=metasCalc(ag,ym),m=
   ${M.cobs.map(c=>`<tr><td class="l">${esc(c.name)}</td><td>${pf(c.share)}%</td><td>${f(c.rec)}</td>${c.tiers.map((t,i)=>`<td>${fmt(t.meta)}${c.lvl>i?' ✓':''}</td>`).join('')}<td>${pf(c.pct)}%</td><td><b>${f(c.com)}</b></td></tr>`).join('')}
   <tr class="t"><td class="l">TOTAL</td><td></td><td>${f(M.sumRec)}</td>${ag.rk.tiers.map(()=>'<td></td>').join('')}<td></td><td>${f(M.totalRK)}</td></tr></table>
   <h4>ESCALA DE METAS DE LA AGENCIA</h4><table><tr class="h"><td class="l">Meta</td><td>%</td><td>Total comisión</td>${ag.cobradores.map(c=>`<td>${esc(c.name.split(' ')[0])} ${pf(c.share)}%</td>`).join('')}</tr>${M.escala.map((e,i)=>{const tc=e.meta*e.pct/100;return`<tr${i===M.reached?' class="t"':''}><td class="l">${fmt(e.meta)}${i===M.reached?' ✓':''}</td><td>${pf(e.pct)}%</td><td>${f(tc)}</td>${ag.cobradores.map(c=>`<td>${f(tc*(+c.share||0)/100)}</td>`).join('')}</tr>`}).join('')}</table>
+  ${(()=>{const F=factCalc(ag,ym,M);return`<h4>MONTO A FACTURAR POR COBRADOR</h4><table><tr class="h"><td class="l">Cobrador</td><td>Comisión RK</td><td>− Deudas al ${dmy(F.fin)}</td><td>A facturar</td></tr>${F.rows.map(r=>`<tr><td class="l">${esc(r.name)}</td><td>${f(r.com)}</td><td>${f(r.d)}</td><td><b>${f(r.fac)}</b></td></tr>`).join('')}<tr class="t"><td class="l">TOTAL</td><td>${f(F.T('com'))}</td><td>${f(F.T('d'))}</td><td>${f(F.T('fac'))}</td></tr></table>`})()}
   ${firm([...ag.cobradores.map(c=>c.name),'Administrador','Auditor'])}</div>`;
   const pages=[p1];
   // detalle diario
@@ -923,7 +927,7 @@ function metasPrintHtml(){const ag=AG(),ym=monthOf(S.date),M=metasCalc(ag,ym),m=
   if(rows.length)pages.push(`<div class="pdoc">${head('DETALLE DIARIO DE QUINIELA')}<table><tr class="h"><td class="l">Día</td><td>Bruto</td><td>Tickets</td><td>Premios</td><td>Cant. premios</td><td>% premios</td><td>Acumulado</td></tr>${rows.join('')}<tr class="t"><td class="l">TOTAL</td><td>${f(M.qd.s)}</td><td>${fmt(M.qd.tk)}</td><td>${f(M.qd.pr)}</td><td>${fmt(M.qd.cp)}</td><td>${M.qd.s&&M.qd.pr?pctTxt(M.qd.pr/M.qd.s):''}</td><td></td></tr></table>${firm(['Administrador','Auditor'])}</div>`);
   // corredores por cobrador
   for(const c of M.cobs){const L=c.src==='detalle'?c.det.map(x=>({n:x.n,quin:x.quin||0,dias:''})):cobrosMesDet(ag,ym,c.name);if(!L.length)continue;const tq=L.reduce((s,x)=>s+x.quin,0);
-    pages.push(`<div class="pdoc">${head('CORREDORES · '+esc(c.name).toUpperCase())}<table><tr class="h"><td class="l">Corredor</td><td>Días</td><td>Venta bruta Quiniela</td><td>Comisión (${pf(c.pct)}%)</td></tr>${L.map(x=>`<tr><td class="l">${esc(x.n)}</td><td>${x.dias}</td><td>${f(x.quin)}</td><td>${f(x.quin*c.pct/100)}</td></tr>`).join('')}<tr class="t"><td class="l">TOTAL · ${L.length} corredores</td><td></td><td>${f(tq)}</td><td>${f(tq*c.pct/100)}</td></tr></table>${c.src==='manual'?`<div class="nota" style="margin-top:6pt">La comisión del cobrador usa un monto manual de ${f(c.rec)}.</div>`:''}${firm([c.name,'Administrador','Auditor'])}</div>`)}
+    pages.push(`<div class="pdoc">${head('CORREDORES · '+esc(c.name).toUpperCase())}<table><tr class="h"><td class="l">Corredor</td><td>Días</td><td>Venta bruta Quiniela</td><td>Comisión (${pf(c.pct)}%)</td></tr>${L.map(x=>`<tr><td class="l">${esc(x.n)}</td><td>${x.dias}</td><td>${f(x.quin)}</td><td>${f(x.quin*c.pct/100)}</td></tr>`).join('')}<tr class="t"><td class="l">TOTAL · ${L.length} corredores</td><td></td><td>${f(tq)}</td><td>${f(tq*c.pct/100)}</td></tr></table>${(()=>{const r=factCalc(ag,ym,M).rows.find(x=>x.name===c.name);return r?`<table style="width:55%;margin:10pt 0 0 auto"><tr><td class="l">Comisión RK</td><td>${f(r.com)}</td></tr><tr><td class="l">− Deudas al ${dmy(ym+'-'+pad(daysInMonth(ym)))}</td><td>${f(r.d)}</td></tr><tr class="t"><td class="l">A FACTURAR</td><td>${f(r.fac)}</td></tr></table>`:''})()}${c.src==='manual'?`<div class="nota" style="margin-top:6pt">La comisión del cobrador usa un monto manual de ${f(c.rec)}.</div>`:''}${firm([c.name,'Administrador','Auditor'])}</div>`)}
   return pages}
 function orderedProds(ag,keys){const ks=new Set(keys);const out=ag.products.map(p=>p.name).filter(n=>ks.has(n));keys.forEach(k=>{if(!out.includes(k))out.push(k)});return out}
 
@@ -1082,9 +1086,7 @@ function vMetas(){
   const sa=M.rec-M.sumRec;
   h+=`</tbody><tfoot><tr><td>Total</td><td></td><td>${fmt(M.sumRec)}</td><td></td>${ag.rk.tiers.map(()=>'<td></td>').join('')}<td></td><td>${fmt(M.totalRK)}</td><td></td></tr></tfoot></table></div>${M.sumRec?cmpHtml(ag,ym,M,sa):''}</div>`;
   // comisión menos deudas
-  {const fin=ym+'-'+pad(daysInMonth(ym));const sal=deudaSaldos(ag,fin);
-   const rows=M.cobs.map(c=>{const d=sal.filter(o=>o.cobrador===c.name&&o.saldo>0).reduce((s,o)=>s+o.saldo,0);const com=Math.round(c.com);return{name:c.name,com,d,fac:com-d}});
-   const T=k=>rows.reduce((s,r)=>s+r[k],0);
+  {const{fin,rows,T}=factCalc(ag,ym,M);
    h+=`<div class="card"><h2>${I('receipt')}Monto a facturar por cobrador · ${mesTxt(ym)}</h2><div class="tw"><table><thead><tr><th>Cobrador</th><th>Comisión RK</th><th>− Deudas al ${dmy(fin)}</th><th>A facturar</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.name)}</td><td>${fmt(r.com)}</td><td>${r.d?fmt(r.d):'0'}</td><td><b class="${r.fac<0?'neg':''}" style="font-size:15px">${fmt(r.fac)}</b></td></tr>`).join('')}</tbody><tfoot><tr><td>Total</td><td>${fmt(T('com'))}</td><td>${fmt(T('d'))}</td><td>${fmt(T('fac'))}</td></tr></tfoot></table></div><p class="note">Deudas: saldo abierto de los corredores de cada cobrador al ${dmy(fin)}, según la pestaña Deudas.${rows.some(r=>r.fac<0)?' Un monto en rojo significa que las deudas superan la comisión.':''}</p></div>`;}
   // distribución
   h+=`<div class="grid2"><div class="card"><h2>Distribución de lo generado</h2><div class="lines">
