@@ -215,7 +215,7 @@ table.rend tr.gap td{border:none;height:14pt}
 </head>
 <body>
 <header>
-  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.38</small></h1></div>
+  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.39</small></h1></div>
   <div class="seg" id="agsel"></div>
   <div class="hsp"></div>
   <button class="icobtn" id="themebtn" data-a="theme" title="Modo claro / oscuro" aria-label="Cambiar entre modo claro y oscuro"></button>
@@ -443,19 +443,20 @@ function metasCalc(ag,ym){
   escala.forEach((e,i)=>{if(rec>=e.meta)reached=i;if(proy>=e.meta)reachedP=i});
   const next=escala[reached+1]||null;const falta=next?next.meta-rec:0;const porDia=next&&rest?falta/rest:0;
   const tiersAg=[...ag.rk.tiers].sort((a,b)=>a.meta-b.meta);
+  const tasaSrc=m.tasa!=null?'manual':reached>=0?'meta':'rk';const tasaAg=m.tasa!=null?m.tasa:reached>=0?escala[reached].pct:null;
   const cobs=ag.cobradores.map(c=>{
     const cm=(m.cobr||{})[c.name]||{};const det=cm.det||[];const detSum=det.reduce((s,x)=>s+(x.quin||0),0);
     const cq=cobrosMes(ag,ym);const fromCob=cq.out[c.name]||0;
     const r=cm.rec||detSum||fromCob;const share=+c.share||0;const src=cm.rec?'manual':detSum?'detalle':fromCob?'cobros':'';const cobDays=cq.days;
     const tiers=tiersAg.map(t=>({meta:t.meta*share/100,pct:t.pct}));
     let pct=ag.rk.base,lvl=0;tiers.forEach((t,i)=>{if(r>=t.meta){pct=t.pct;lvl=i+1}});
-    const nt=tiers[lvl]||null;
+    if(tasaAg!=null)pct=tasaAg;const nt=tasaAg!=null?null:(tiers[lvl]||null);
     return{name:c.name,share,rec:r,det,detSum,manual:!!cm.rec,src,cobDays,tiers,pct,lvl,com:r*pct/100,base:r*ag.rk.base/100,next:nt,falta:nt?nt.meta-r:0};
   });
   const sumRec=cobs.reduce((s,c)=>s+c.rec,0),totalRK=cobs.reduce((s,c)=>s+c.com,0);
   const comAg=rec*ag.comAgPct/100;const pCob=comAg?totalRK/comAg:0;const pAg=1-pCob;const pSG=ag.sueldosPct/100;
   const gastosMes=sumGastos(ag,ym+'-01',ym+'-31');
-  return{m,qd,rec,prev,dim,lastDay,rest,avg,proy,escala,reached,reachedP,next,falta,porDia,cobs,sumRec,totalRK,comAg,pCob,pAg,pSG,pAcc:pAg-pSG,gastosMes};
+  return{tasaAg,tasaSrc,m,qd,rec,prev,dim,lastDay,rest,avg,proy,escala,reached,reachedP,next,falta,porDia,cobs,sumRec,totalRK,comAg,pCob,pAg,pSG,pAcc:pAg-pSG,gastosMes};
 }
 
 /* ====================== pegado TDPbiz ====================== */
@@ -1041,7 +1042,8 @@ function vMetas(){
   h+=`<div class="card"><h2>Avance hacia la meta máxima</h2><div class="prog"><i style="width:${Math.min(M.rec/top*100,100)}%"></i></div><div class="row note" style="justify-content:space-between;margin-top:4px"><span>${gs(M.rec)}</span><span>${pctTxt(M.rec/top)} de ${fmt(top)}</span></div>
    <div class="row" style="margin-top:12px"><label>Recaudación manual (opcional)${money('mrec',m.recManual)}</label><label>Mes anterior manual (opcional)${money('mprev',m.prevManual)}</label><span class="note">Dejalos vacíos para usar lo que se cargó en Ventas.</span></div></div>`;
   // cobradores
-  h+=`<div class="card"><h2>Comisión RK por cobrador<span class="sp"></span><span class="note">Tasa base ${pf(ag.rk.base)}% · sube según la meta individual (meta de agencia × participación)</span></h2><div class="tw"><table><thead><tr><th>Cobrador</th><th>Partic.</th><th>Venta bruta Quiniela</th><th>Monto manual <span class="note">(opcional)</span></th>${ag.rk.tiers.map(t=>`<th>Meta ${pf(t.pct)}%</th>`).join('')}<th>Tasa</th><th>Comisión RK</th><th></th></tr></thead><tbody>`;
+  h+=`<div class="card"><h2>Comisión RK por cobrador<span class="sp"></span><label class="row" style="font-size:12.5px;color:var(--muted);gap:6px">Tasa del mes<input class="pct" inputmode="decimal" data-c="mtasa" value="${m.tasa!=null?pf(m.tasa):''}" placeholder="${M.tasaAg!=null?pf(M.tasaAg):pf(ag.rk.base)}">%</label></h2>
+  <div class="alert ok" style="margin-bottom:10px">${M.tasaSrc==='manual'?`Tasa aplicada a todos los cobradores: <b>${pf(M.tasaAg)}%</b> (cargada a mano para ${mesTxt(ym)}). Borrá el campo "Tasa del mes" para volver a la automática.`:M.tasaSrc==='meta'?`Tasa aplicada a todos los cobradores: <b>${pf(M.tasaAg)}%</b>, la meta que alcanzó la agencia en ${mesTxt(ym)} (venta de quiniela ${fmt(M.rec)}, desde ${fmt(M.escala[M.reached].meta)}). Podés cambiarla en "Tasa del mes".`:`La agencia todavía no alcanzó ninguna meta de la escala: se usa la tasa base ${pf(ag.rk.base)}% y la meta individual de cada cobrador. Podés fijar la tasa en "Tasa del mes".`}</div><div class="tw"><table><thead><tr><th>Cobrador</th><th>Partic.</th><th>Venta bruta Quiniela</th><th>Monto manual <span class="note">(opcional)</span></th>${ag.rk.tiers.map(t=>`<th>Meta ${pf(t.pct)}%</th>`).join('')}<th>Tasa</th><th>Comisión RK</th><th></th></tr></thead><tbody>`;
   for(const c of M.cobs){h+=`<tr><td>${esc(c.name)}${c.src==='detalle'?` <span class="badge">${c.det.length} corr.</span>`:c.src==='cobros'?` <span class="badge ok">de Cobros · ${c.cobDays} días</span>`:''}</td><td>${pf(c.share)}%</td><td><b style="font-size:15px">${fmt(c.rec)}</b><div class="note">${c.src==='manual'?'monto manual':c.src==='detalle'?'detalle pegado':c.src==='cobros'?'suma de B. Quiniela':'sin datos'}</div></td><td>${money('mcr',c.manual?c.rec:0,`data-n="${esc(c.name)}" placeholder="—"`)}</td>${c.tiers.map((t,i)=>`<td class="${c.lvl>i?'pos':''}">${fmt(t.meta)}${c.lvl>i?' ✓':''}</td>`).join('')}<td><b>${pf(c.pct)}%</b></td><td><b>${fmt(c.com)}</b><div class="note">${fmt(c.rec)} × ${pf(c.pct)}%</div>${c.next?`<div class="note">falta ${fmt(c.falta)} p/ ${pf(c.next.pct)}%</div>`:''}</td><td style="white-space:nowrap"><button class="btn sm ghost" data-a="mdet" data-n="${esc(c.name)}">${S.metaDet===c.name?'Ocultar':'Ver'} corredores</button> <button class="btn sm ghost" data-a="mpaste" data-n="${esc(c.name)}">Pegar detalle</button></td></tr>`;
     if(S.metaDet===c.name){const L=c.src==='detalle'?c.det.map(x=>({n:x.n,quin:x.quin||0,dias:''})):cobrosMesDet(ag,ym,c.name);const tq=L.reduce((s,x)=>s+x.quin,0);
       h+=`<tr><td colspan="${8+ag.rk.tiers.length}" class="tl" style="background:var(--surface2)"><b>Corredores de ${esc(c.name)} · ${mesTxt(ym)}</b> <span class="note">${c.src==='detalle'?'según el detalle pegado':`según Cobros (${c.cobDays} días cargados)`}${c.src==='manual'?' · ojo: la comisión usa el monto manual':''}</span><div class="tw" style="max-height:360px;overflow:auto;margin-top:6px;max-width:760px;position:sticky;left:0"><table><thead><tr><th>Corredor</th>${c.src==='detalle'?'':'<th>Días</th>'}<th>Venta bruta Quiniela</th><th>Comisión (${pf(c.pct)}%)</th></tr></thead><tbody>${L.map(x=>`<tr><td>${esc(x.n)}</td>${c.src==='detalle'?'':`<td>${x.dias}</td>`}<td>${fmt(x.quin)}</td><td>${fmt(Math.round(x.quin*c.pct/100))}</td></tr>`).join('')||`<tr><td colspan="4" class="empty">Sin cobros cargados este mes</td></tr>`}</tbody>${L.length?`<tfoot><tr><td>Total · ${L.length} corredores</td>${c.src==='detalle'?'':'<td></td>'}<td>${fmt(tq)}</td><td>${fmt(Math.round(tq*c.pct/100))}</td></tr></tfoot>`:''}</table></div></td></tr>`}
@@ -1280,6 +1282,7 @@ const CHG={
   gpm:t=>{mesInfo(AG(),t.dataset.ym).pagos[+t.dataset.i].monto=pnum(t.value);save();render()},
   cta:t=>{const c=cuentas()[+t.dataset.i];c[t.dataset.f]=t.value.trim();save()},
   mdl:t=>{const m=mesInfo(AG(),monthOf(S.date));if(!m||!m.desc)return;const x=m.desc[+t.dataset.i];x[t.dataset.f]=t.dataset.f==='monto'?pnum(t.value):t.value;save();render()},
+  mtasa:t=>{const m=ensureM(AG(),monthOf(S.date));const v=String(t.value).trim().replace(',','.');if(v==='')delete m.tasa;else{const n=parseFloat(v);if(isNaN(n)){toast('Tasa inválida');return}m.tasa=n}save();render()},
   mrec:t=>{const m=ensureM(AG(),monthOf(S.date));m.recManual=pnum(t.value);save();render()},
   mprev:t=>{const m=ensureM(AG(),monthOf(S.date));m.prevManual=pnum(t.value);save();render()},
   mcr:t=>{const m=ensureM(AG(),monthOf(S.date));m.cobr=m.cobr||{};const cm=m.cobr[t.dataset.n]=m.cobr[t.dataset.n]||{};cm.rec=pnum(t.value);save();render()},
