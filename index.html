@@ -222,7 +222,7 @@ table.rend tr.z td:not(.n){background:#e8e8e8;-webkit-print-color-adjust:exact;p
 </head>
 <body>
 <header>
-  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.44</small></h1></div>
+  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.45</small></h1></div>
   <div class="seg" id="agsel"></div>
   <div class="hsp"></div>
   <button class="icobtn" id="themebtn" data-a="theme" title="Modo claro / oscuro" aria-label="Cambiar entre modo claro y oscuro"></button>
@@ -567,15 +567,15 @@ function cobrosMesDet(ag,ym,cob){const o={};for(const d in ag.cobros||{}){if(!d.
 function cobrosMes(ag,ym){const out={};let days=0;for(const d in ag.cobros||{}){if(!d.startsWith(ym))continue;days++;for(const r of ag.cobros[d].rows){const c=ag.mapeo[r.n];if(c)out[c]=(out[c]||0)+(r.quin||0)}}return{out,days}}
 const sumK=(rows,k)=>rows.reduce((s,r)=>s+(r[k]||0),0);
 function rendBlock(alias,D,rows){
-  const f=v=>fmt(v);const dd=fromIso(D);const fecha=dd.getDate()+'/'+(dd.getMonth()+1)+'/'+dd.getFullYear();
+  const f=v=>fmt(v);const fd=x=>{const dd=fromIso(x);return dd.getDate()+'/'+(dd.getMonth()+1)+'/'+dd.getFullYear()};const fl=Array.isArray(D)?[fd(D[0]),fd(D[1])]:[fd(D)];
   let h=`<tr><th>№</th>${COB_COLS.map(([,t])=>`<th>${t}</th>`).join('')}<th>${esc(alias)}</th></tr>`;
-  rows.forEach((r,i)=>{h+=`<tr${i%2?' class="z"':''}><td class="c">${esc(r.n)}</td>${COB_COLS.map(([k])=>`<td>${f(r[k])}</td>`).join('')}${i===0?`<td class="c">${fecha}</td>`:'<td class="n"></td>'}</tr>`});
+  rows.forEach((r,i)=>{h+=`<tr${i%2?' class="z"':''}><td class="c">${esc(r.n)}</td>${COB_COLS.map(([k])=>`<td>${f(r[k])}</td>`).join('')}${i<fl.length?`<td class="c">${i&&fl.length>1?'al ':''}${fl[i]}</td>`:'<td class="n"></td>'}</tr>`});
   h+=`<tr><td class="n"></td>${COB_COLS.map(([k])=>`<td class="b">${f(sumK(rows,k))}</td>`).join('')}<td class="n"></td></tr><tr class="gap"><td colspan="11"></td></tr>`;
   const L=['ADELANTOS','BILLETES','MONEDAS','PREMIOS','PAGARES','TOTAL','PAGADOS','RESULTADO'];
   L.forEach((l,i)=>{const side=i<=6;h+=`<tr><td class="n"></td><td class="lb">${l}</td><td></td><td class="n"></td>${side?`<td class="lb">${i===0?'DEUDAS':i===6?'TOTAL':''}</td><td></td>`:'<td class="n"></td><td class="n"></td>'}<td class="n"></td>${side?`<td class="lb">${i===0?'Pagos':i===6?'TOTAL':''}</td><td></td>`:'<td class="n"></td><td class="n"></td>'}<td class="n"></td><td class="n"></td></tr>`});
   return`<table class="rend"><colgroup><col style="width:4.5%">${'<col style="width:9.5%">'.repeat(COB_COLS.length)}<col style="width:10%"></colgroup>${h}</table>`;
 }
-function cobPages(ag,D){const v=ag.cobros[D];if(!v)return[];const g=cobGroups(ag,v.rows);const pages={};
+function cobPages(ag,D,rowsIn){const v=rowsIn?{rows:rowsIn}:ag.cobros[D];if(!v)return[];const g=cobGroups(ag,v.rows);const pages={};
   for(const c of ag.cobradores){if(!g[c.name].length)continue;const h=hojaOf(ag,c);(pages[h]=pages[h]||[]).push({alias:aliasOf(ag,c),name:c.name,rows:g[c.name]})}
   const out=Object.keys(pages).sort((a,b)=>a-b).map(k=>({n:+k,blocks:pages[k]}));
   if(g.__SIN.length)out.push({n:out.length+1,blocks:[{alias:'SIN ASIGNAR',name:'Sin asignar',rows:g.__SIN}]});return out}
@@ -603,6 +603,7 @@ const SHEETS={
   res:()=>{const ag=AG(),P=periodo();return{pages:[resPrintHtml()],title:`Resumen ${ag.name} · ${P.lbl}`,fname:`Resumen_${ag.code}_${P.a}_${P.b}.pdf`}},
   cierre:()=>{const ag=AG();return{pages:[cierrePrintHtml(ag,S.date)],title:`Cierre de caja ${ag.name} · ${dmy(S.date)}`,fname:`Cierre_${ag.code}_${S.date}.pdf`}},
   dep:()=>({pages:[depPrintHtml(S.date)],title:`Depósitos y conteo · ${dmy(S.date)}`,fname:`Depositos_${S.date}.pdf`}),
+  cobpl:()=>{const ag=AG(),[a,b]=cobRangoAB();return{pages:cobRangoPlanilla(),title:`Planilla de cobros ${ag.name} · del ${dmy(a)} al ${dmy(b)}`,fname:`Planilla_cobros_${ag.code}_${a}_${b}.pdf`}},
   cobr:()=>{const ag=AG(),[a,b]=cobRangoAB();return{pages:cobRangoPrint(),title:`Cobros ${ag.name} · del ${dmy(a)} al ${dmy(b)}`,fname:`Cobros_${ag.code}_${a}_${b}.pdf`}},
   metas:()=>{const ag=AG(),ym=monthOf(S.date);return{pages:metasPrintHtml(),title:`Metas y comisiones ${ag.name} · ${mesTxt(ym)}`,fname:`Metas_${ag.code}_${ym}.pdf`}},
   prem:()=>{const ag=AG();return{pages:[premResPrintHtml()],title:`Resumen de premios (PNC) ${ag.name} · al ${dmy(S.date)}`,fname:`Premios_PNC_${ag.code}_${S.date}.pdf`}}};
@@ -648,12 +649,17 @@ function cobRangoHtml(ag){const[a,b]=cobRangoAB();const R=cobRango(ag,a,b),f=fmt
   <span class="note">${R.dias.length} de ${R.nd} días con planilla cargada${R.dias.length<R.nd?' (los domingos traen sábado y domingo juntos)':''}</span><span style="flex:1"></span>${b>=a?'':'<span class="badge bad">La fecha "desde" es posterior a "hasta"</span>'}</div>`;
   if(!R.cobs.length)return h+`<div class="empty">No hay planillas de cobros cargadas entre el ${dmy(a)} y el ${dmy(b)}.</div></div>`;
   h+=`<div class="kpis" style="margin-top:12px">${kpi('B. Quiniela',gs(R.tot.quin),`del ${dm(a)} al ${dm(b)}`)}${kpi('Neto',gs(R.tot.neto))}${kpi('Días cargados',String(R.dias.length),R.dias.map(d=>dm(d)).join(', '))}</div>
-  ${sheetBtns('cobr')}
+  <div class="row noprint" style="justify-content:flex-end;gap:8px;flex-wrap:wrap"><span class="note" style="margin-right:auto">Resumen:</span><button class="btn ghost" data-a="sprint" data-k="cobr">${I('printer')}Imprimir</button><button class="btn ghost" data-a="spdf" data-k="cobr">${I('upload')}Guardar PDF</button><button class="btn ghost" data-a="smail" data-k="cobr">${I('mail')}Enviar por mail</button></div>
+  <div class="row noprint" style="justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:8px"><span class="note" style="margin-right:auto">Planilla de cobros con los montos del rango (formato de rendición):</span><button class="btn" data-a="crpl">${S.crPl?'Ocultar planilla':'Ver planilla'}</button><button class="btn ghost" data-a="sprint" data-k="cobpl">${I('printer')}Imprimir planilla</button><button class="btn ghost" data-a="spdf" data-k="cobpl">${I('upload')}PDF planilla</button></div>
   <div class="tw"><table><thead><tr><th>Cobrador</th><th>Corr.</th>${COB_COLS.map(([,t])=>`<th>${t}</th>`).join('')}<th></th></tr></thead><tbody>`;
   for(const c of R.cobs){h+=`<tr><td><b>${esc(c.name)}</b></td><td>${c.corr.length}</td>${COB_COLS.map(([k])=>`<td>${f(c.tot[k])}</td>`).join('')}<td><button class="btn sm ghost" data-a="crdet" data-k="${esc(c.key)}">${S.crDet===c.key?'Ocultar':'Ver'} corredores</button></td></tr>`;
     if(S.crDet===c.key)h+=c.corr.map(x=>`<tr style="background:var(--surface2)"><td class="tl" style="padding-left:22px">Corr. ${esc(x.n)} <span class="note">· ${x.dias} días</span></td><td></td>${COB_COLS.map(([k])=>`<td>${f(x[k])}</td>`).join('')}<td></td></tr>`).join('')}
-  h+=`</tbody><tfoot><tr><td>Total</td><td>${R.cobs.reduce((s,c)=>s+c.corr.length,0)}</td>${COB_COLS.map(([k])=>`<td>${f(R.tot[k])}</td>`).join('')}<td></td></tr></tfoot></table></div></div>`;
+  h+=`</tbody><tfoot><tr><td>Total</td><td>${R.cobs.reduce((s,c)=>s+c.corr.length,0)}</td>${COB_COLS.map(([k])=>`<td>${f(R.tot[k])}</td>`).join('')}<td></td></tr></tfoot></table></div>`;
+  if(S.crPl){const pg=cobPages(ag,null,cobRangoRows(ag,a,b));h+=`<h3>Planilla de cobros · del ${dmy(a)} al ${dmy(b)}</h3>`+pg.map(p=>`<div class="note" style="margin:10px 0 4px"><b>Hoja ${p.n}</b></div>`+p.blocks.map(bl=>`<div class="rendwrap">${rendBlock(bl.alias,[a,b],bl.rows)}</div>`).join('')).join('')}
+  h+=`</div>`;
   return h}
+function cobRangoRows(ag,a,b){const R=cobRango(ag,a,b);return R.cobs.flatMap(c=>c.corr.map(x=>Object.assign({},x)))}
+function cobRangoPlanilla(){const ag=AG(),[a,b]=cobRangoAB();const pg=cobPages(ag,null,cobRangoRows(ag,a,b));return pg.map(p=>p.blocks.map((bl,i)=>(i?'<div style="height:28pt"></div>':'')+rendBlock(bl.alias,[a,b],bl.rows)).join(''))}
 function cobRangoPrint(){const ag=AG(),[a,b]=cobRangoAB(),R=cobRango(ag,a,b),f=fmt;
   const head=sub=>`<div class="ph"><div><div class="pt">${sub}</div><div>${esc(ag.name)} · del ${dmy(a)} al ${dmy(b)}</div></div><div style="text-align:right"><div>${R.dias.length} días cargados</div><div>Impreso el ${new Date().toLocaleString('es-PY')}</div></div></div>`;
   const th=`<tr class="h"><td class="l">%</td>${COB_COLS.map(([,t])=>`<td>${t}</td>`).join('')}</tr>`;
@@ -1208,6 +1214,7 @@ const ACT={
     ag.meses=ag.meses||{};const pv=ag.meses[ym]||{};const pg=(pv.pagos||[]).concat((pv.desc||[]).filter(x=>x.monto).map(x=>({id:uid(),fecha:nextYm(ym)+'-01',desc:x.desc||'Pago',monto:x.monto})));ag.meses[ym]={cerrado:true,fecha:iso(new Date()),saldo,nota:$('#mnota').value.trim(),pagos:pg};save();toast('Mes cerrado');render()},
   mreopen:()=>{const ag=AG(),ym=monthOf(S.date);if(!confirm(`¿Reabrir ${mesTxt(ym)}? El saldo deja de arrastrarse hasta que lo vuelvas a cerrar.`))return;ag.meses[ym].cerrado=false;save();render()},
   mprint:()=>window.print(),
+  crpl:()=>{S.crPl=!S.crPl;render()},
   crdet:b=>{S.crDet=S.crDet===b.dataset.k?'':b.dataset.k;render()},
   mdet:b=>{S.metaDet=S.metaDet===b.dataset.n?'':b.dataset.n;render()},
   gpadd:b=>{const m=mesInfo(AG(),b.dataset.ym);(m.pagos=m.pagos||[]).push({id:uid(),fecha:S.date,desc:'',monto:0});save();render()},
