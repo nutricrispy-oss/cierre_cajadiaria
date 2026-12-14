@@ -197,6 +197,7 @@ table.rend th{font-weight:bold;text-align:center;font-size:8pt;padding:1pt 1pt;w
 table.rend td.lb{font-weight:bold;text-align:left;font-size:7.8pt;padding:0 1pt;letter-spacing:-.1pt}
 table.rend td.c{text-align:center}table.rend td.n{border:none}table.rend td.b{font-weight:bold}table.rend td.l{text-align:left}
 table.rend tr.gap td{border:none;height:14pt}
+table.rend tr.z td:not(.n){background:#e8e8e8;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .rendwrap{background:#fff;padding:10px;border-radius:8px;border:1px solid var(--line);overflow-x:auto;margin-bottom:12px}
 .rendwrap table.rend{min-width:720px}
 @media print{body.printing>*:not(#printArea){display:none!important}body.printing #printArea{position:static}@page{size:A4 portrait;margin:0}html,body{background:#fff!important}}
@@ -221,7 +222,7 @@ table.rend tr.gap td{border:none;height:14pt}
 </head>
 <body>
 <header>
-  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.43</small></h1></div>
+  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.44</small></h1></div>
   <div class="seg" id="agsel"></div>
   <div class="hsp"></div>
   <button class="icobtn" id="themebtn" data-a="theme" title="Modo claro / oscuro" aria-label="Cambiar entre modo claro y oscuro"></button>
@@ -262,6 +263,7 @@ const DOW=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado']
 const MES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 const dowOf=s=>DOW[fromIso(s).getDay()];
 const mesTxt=ym=>{const[y,m]=ym.split('-').map(Number);return MES[m-1]+' '+y};
+function crParse(t){let v=String(t).trim();if(/^\d{8}$/.test(v))v=v.slice(0,2)+'/'+v.slice(2,4)+'/'+v.slice(4);if(/^\d{1,2}\/\d{1,2}$/.test(v))v+='/'+S.date.slice(0,4);return parseDmy(v)}
 function parseDmy(t){const m=String(t).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);if(!m)return null;let[,d,mo,y]=m.map(Number);if(y<100)y+=2000;const dt=new Date(y,mo-1,d);if(dt.getFullYear()!==y||dt.getMonth()!==mo-1||dt.getDate()!==d)return null;return iso(dt)}
 function toast(t,ms){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),ms||2200)}
 function maskDate(inp,cb){
@@ -567,7 +569,7 @@ const sumK=(rows,k)=>rows.reduce((s,r)=>s+(r[k]||0),0);
 function rendBlock(alias,D,rows){
   const f=v=>fmt(v);const dd=fromIso(D);const fecha=dd.getDate()+'/'+(dd.getMonth()+1)+'/'+dd.getFullYear();
   let h=`<tr><th>№</th>${COB_COLS.map(([,t])=>`<th>${t}</th>`).join('')}<th>${esc(alias)}</th></tr>`;
-  rows.forEach((r,i)=>{h+=`<tr><td class="c">${esc(r.n)}</td>${COB_COLS.map(([k])=>`<td>${f(r[k])}</td>`).join('')}${i===0?`<td class="c">${fecha}</td>`:'<td class="n"></td>'}</tr>`});
+  rows.forEach((r,i)=>{h+=`<tr${i%2?' class="z"':''}><td class="c">${esc(r.n)}</td>${COB_COLS.map(([k])=>`<td>${f(r[k])}</td>`).join('')}${i===0?`<td class="c">${fecha}</td>`:'<td class="n"></td>'}</tr>`});
   h+=`<tr><td class="n"></td>${COB_COLS.map(([k])=>`<td class="b">${f(sumK(rows,k))}</td>`).join('')}<td class="n"></td></tr><tr class="gap"><td colspan="11"></td></tr>`;
   const L=['ADELANTOS','BILLETES','MONEDAS','PREMIOS','PAGARES','TOTAL','PAGADOS','RESULTADO'];
   L.forEach((l,i)=>{const side=i<=6;h+=`<tr><td class="n"></td><td class="lb">${l}</td><td></td><td class="n"></td>${side?`<td class="lb">${i===0?'DEUDAS':i===6?'TOTAL':''}</td><td></td>`:'<td class="n"></td><td class="n"></td>'}<td class="n"></td>${side?`<td class="lb">${i===0?'Pagos':i===6?'TOTAL':''}</td><td></td>`:'<td class="n"></td><td class="n"></td>'}<td class="n"></td><td class="n"></td></tr>`});
@@ -601,6 +603,7 @@ const SHEETS={
   res:()=>{const ag=AG(),P=periodo();return{pages:[resPrintHtml()],title:`Resumen ${ag.name} · ${P.lbl}`,fname:`Resumen_${ag.code}_${P.a}_${P.b}.pdf`}},
   cierre:()=>{const ag=AG();return{pages:[cierrePrintHtml(ag,S.date)],title:`Cierre de caja ${ag.name} · ${dmy(S.date)}`,fname:`Cierre_${ag.code}_${S.date}.pdf`}},
   dep:()=>({pages:[depPrintHtml(S.date)],title:`Depósitos y conteo · ${dmy(S.date)}`,fname:`Depositos_${S.date}.pdf`}),
+  cobr:()=>{const ag=AG(),[a,b]=cobRangoAB();return{pages:cobRangoPrint(),title:`Cobros ${ag.name} · del ${dmy(a)} al ${dmy(b)}`,fname:`Cobros_${ag.code}_${a}_${b}.pdf`}},
   metas:()=>{const ag=AG(),ym=monthOf(S.date);return{pages:metasPrintHtml(),title:`Metas y comisiones ${ag.name} · ${mesTxt(ym)}`,fname:`Metas_${ag.code}_${ym}.pdf`}},
   prem:()=>{const ag=AG();return{pages:[premResPrintHtml()],title:`Resumen de premios (PNC) ${ag.name} · al ${dmy(S.date)}`,fname:`Premios_PNC_${ag.code}_${S.date}.pdf`}}};
 function loadScript(src){return new Promise((res,rej)=>{if(document.querySelector(`script[src="${src}"]`)&&loadScript.ok[src])return res();const sc=document.createElement('script');sc.src=src;sc.onload=()=>{loadScript.ok[src]=1;res()};sc.onerror=()=>rej(new Error('No se pudo cargar una librería (¿sin internet?)'));document.head.appendChild(sc)})}loadScript.ok={};
@@ -632,6 +635,31 @@ function printCobros(which){const ag=AG(),D=S.date;let pages=cobPages(ag,D);if(w
   pa.querySelectorAll('.page').forEach(pg=>{const pin=pg.querySelector('.pin');const cs=getComputedStyle(pg);const avail=pg.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);if(pin.scrollHeight>avail)pin.style.zoom=(avail/pin.scrollHeight*0.99).toFixed(3)});
   const done=()=>{document.body.classList.remove('printing');pa.innerHTML='';window.removeEventListener('afterprint',done)};window.addEventListener('afterprint',done);
   setTimeout(()=>window.print(),50)}
+function cobRango(ag,a,b){const dias=Object.keys(ag.cobros||{}).filter(d=>d>=a&&d<=b).sort();const per={};const sin={};
+  const KS=['bruto',...COB_COLS.map(([k])=>k)];const blank=()=>Object.fromEntries(KS.map(k=>[k,0]));
+  for(const d of dias)for(const r of ag.cobros[d].rows){const c=ag.mapeo[r.n]||'__SIN';const g=per[c]=per[c]||{tot:blank(),corr:{}};const x=g.corr[r.n]=g.corr[r.n]||Object.assign({n:r.n,dias:0},blank());x.dias++;for(const k of KS){x[k]+=r[k]||0;g.tot[k]+=r[k]||0}}
+  const cobs=[...ag.cobradores.map(c=>c.name).filter(n=>per[n]),...(per.__SIN?['__SIN']:[])].map(n=>({name:n==='__SIN'?'Sin cobrador asignado':n,key:n,tot:per[n].tot,corr:Object.values(per[n].corr).sort((x,y)=>(+x.n)-(+y.n))}));
+  const tot=blank();cobs.forEach(c=>{for(const k of KS)tot[k]+=c.tot[k]});
+  return{dias,cobs,tot,nd:Math.round((fromIso(b)-fromIso(a))/864e5)+1}}
+function cobRangoAB(){const D=S.date;if(!S.crA){S.crB=D;S.crA=addDays(D,-6)}return[S.crA,S.crB]}
+function cobRangoHtml(ag){const[a,b]=cobRangoAB();const R=cobRango(ag,a,b),f=fmt;
+  let h=`<div class="card noprint" data-keep><h2>${I('cal')}Consultar cobros por rango de fechas</h2>
+  <div class="row"><label>Desde<input class="dinput" style="width:136px;font-weight:600;font-size:15px" inputmode="numeric" data-c="cra" value="${dmy(a)}"></label><label>Hasta<input class="dinput" style="width:136px;font-weight:600;font-size:15px" inputmode="numeric" data-c="crb" value="${dmy(b)}"></label>
+  <span class="note">${R.dias.length} de ${R.nd} días con planilla cargada${R.dias.length<R.nd?' (los domingos traen sábado y domingo juntos)':''}</span><span style="flex:1"></span>${b>=a?'':'<span class="badge bad">La fecha "desde" es posterior a "hasta"</span>'}</div>`;
+  if(!R.cobs.length)return h+`<div class="empty">No hay planillas de cobros cargadas entre el ${dmy(a)} y el ${dmy(b)}.</div></div>`;
+  h+=`<div class="kpis" style="margin-top:12px">${kpi('B. Quiniela',gs(R.tot.quin),`del ${dm(a)} al ${dm(b)}`)}${kpi('Neto',gs(R.tot.neto))}${kpi('Días cargados',String(R.dias.length),R.dias.map(d=>dm(d)).join(', '))}</div>
+  ${sheetBtns('cobr')}
+  <div class="tw"><table><thead><tr><th>Cobrador</th><th>Corr.</th>${COB_COLS.map(([,t])=>`<th>${t}</th>`).join('')}<th></th></tr></thead><tbody>`;
+  for(const c of R.cobs){h+=`<tr><td><b>${esc(c.name)}</b></td><td>${c.corr.length}</td>${COB_COLS.map(([k])=>`<td>${f(c.tot[k])}</td>`).join('')}<td><button class="btn sm ghost" data-a="crdet" data-k="${esc(c.key)}">${S.crDet===c.key?'Ocultar':'Ver'} corredores</button></td></tr>`;
+    if(S.crDet===c.key)h+=c.corr.map(x=>`<tr style="background:var(--surface2)"><td class="tl" style="padding-left:22px">Corr. ${esc(x.n)} <span class="note">· ${x.dias} días</span></td><td></td>${COB_COLS.map(([k])=>`<td>${f(x[k])}</td>`).join('')}<td></td></tr>`).join('')}
+  h+=`</tbody><tfoot><tr><td>Total</td><td>${R.cobs.reduce((s,c)=>s+c.corr.length,0)}</td>${COB_COLS.map(([k])=>`<td>${f(R.tot[k])}</td>`).join('')}<td></td></tr></tfoot></table></div></div>`;
+  return h}
+function cobRangoPrint(){const ag=AG(),[a,b]=cobRangoAB(),R=cobRango(ag,a,b),f=fmt;
+  const head=sub=>`<div class="ph"><div><div class="pt">${sub}</div><div>${esc(ag.name)} · del ${dmy(a)} al ${dmy(b)}</div></div><div style="text-align:right"><div>${R.dias.length} días cargados</div><div>Impreso el ${new Date().toLocaleString('es-PY')}</div></div></div>`;
+  const th=`<tr class="h"><td class="l">%</td>${COB_COLS.map(([,t])=>`<td>${t}</td>`).join('')}</tr>`;
+  const pages=[`<div class="pdoc">${head("COBROS POR RANGO DE FECHAS")}<table style="font-size:8pt">${th.replace('%','Cobrador')}${R.cobs.map(c=>`<tr><td class="l">${esc(c.name)} (${c.corr.length})</td>${COB_COLS.map(([k])=>`<td>${f(c.tot[k])}</td>`).join('')}</tr>`).join('')}<tr class="t"><td class="l">TOTAL</td>${COB_COLS.map(([k])=>`<td>${f(R.tot[k])}</td>`).join('')}</tr></table><div class="firmas"><div>Administrador</div><div>Auditor</div></div></div>`];
+  for(const c of R.cobs)pages.push(`<div class="pdoc">${head("COBROS · "+esc(c.name).toUpperCase())}<table style="font-size:8pt">${th.replace('%','Corredor')}${c.corr.map(x=>`<tr><td class="l">${esc(x.n)} <small>(${x.dias} d)</small></td>${COB_COLS.map(([k])=>`<td>${f(x[k])}</td>`).join('')}</tr>`).join('')}<tr class="t"><td class="l">TOTAL</td>${COB_COLS.map(([k])=>`<td>${f(c.tot[k])}</td>`).join('')}</tr></table><div class="firmas"><div>${esc(c.name)}</div><div>Administrador</div><div>Auditor</div></div></div>`);
+  return pages}
 function vCobros(){
   const ag=AG(),D=S.date,v=ag.cobros[D];
   const dw=fromIso(D).getDay();const esHoy=lagOn()&&D===iso(new Date());
@@ -652,6 +680,7 @@ function vCobros(){
   h+=`<div class="card"><h2>Hojas de rendición · ${dmy(D)}<span class="sp"></span>${pages.map(p=>`<button class="btn sm ghost" data-a="cobprint" data-k="${p.n}">Imprimir hoja ${p.n} (${p.blocks.map(b=>esc(b.alias)).join(' + ')})</button>`).join('')}<button class="btn" data-a="cobprint" data-k="">${I('printer')}Imprimir todas</button><button class="btn sm danger" data-a="cobdel">Borrar día</button></h2>
    <p class="note" style="margin-top:0">Se imprime en A4 vertical, sin márgenes extra y ajustado para que cada hoja entre en una sola página. En la ventana de impresión dejá "Márgenes: predeterminado" y "Escala: predeterminada".</p>
    ${pages.map(p=>`<div class="note" style="margin:10px 0 4px"><b>Hoja ${p.n}</b></div>`+p.blocks.map(b=>`<div class="rendwrap">${rendBlock(b.alias,D,b.rows)}</div>`).join('')).join('')}</div>`;
+  h+=cobRangoHtml(ag);
   return h;
 }
 
@@ -1179,6 +1208,7 @@ const ACT={
     ag.meses=ag.meses||{};const pv=ag.meses[ym]||{};const pg=(pv.pagos||[]).concat((pv.desc||[]).filter(x=>x.monto).map(x=>({id:uid(),fecha:nextYm(ym)+'-01',desc:x.desc||'Pago',monto:x.monto})));ag.meses[ym]={cerrado:true,fecha:iso(new Date()),saldo,nota:$('#mnota').value.trim(),pagos:pg};save();toast('Mes cerrado');render()},
   mreopen:()=>{const ag=AG(),ym=monthOf(S.date);if(!confirm(`¿Reabrir ${mesTxt(ym)}? El saldo deja de arrastrarse hasta que lo vuelvas a cerrar.`))return;ag.meses[ym].cerrado=false;save();render()},
   mprint:()=>window.print(),
+  crdet:b=>{S.crDet=S.crDet===b.dataset.k?'':b.dataset.k;render()},
   mdet:b=>{S.metaDet=S.metaDet===b.dataset.n?'':b.dataset.n;render()},
   gpadd:b=>{const m=mesInfo(AG(),b.dataset.ym);(m.pagos=m.pagos||[]).push({id:uid(),fecha:S.date,desc:'',monto:0});save();render()},
   gpdel:b=>{const m=mesInfo(AG(),b.dataset.ym);if(!confirm('¿Quitar este pago?'))return;m.pagos.splice(+b.dataset.i,1);save();render()},
@@ -1315,6 +1345,8 @@ const CHG={
   cq:t=>{const c=ensureC(AG(),S.date);c[t.dataset.k]=Math.max(0,pnum(t.value));save();render()},
   cl:t=>{const c=ensureC(AG(),S.date);const x=c[t.dataset.k][+t.dataset.i];x[t.dataset.f]=t.dataset.f==='monto'?pnum(t.value):t.value;save();render()},
   dfil:t=>{S.dFil=t.value;render()},
+  cra:t=>{const v=crParse(t.value);if(!v){toast('Fecha inválida (dd/mm/aaaa)');t.value=dmy(S.crA);return}S.crA=v;render()},
+  crb:t=>{const v=crParse(t.value);if(!v){toast('Fecha inválida (dd/mm/aaaa)');t.value=dmy(S.crB);return}S.crB=v;render()},
   gpf:t=>{const x=mesInfo(AG(),t.dataset.ym).pagos[+t.dataset.i];let v=t.value.trim();if(/^\d{8}$/.test(v))v=v.slice(0,2)+'/'+v.slice(2,4)+'/'+v.slice(4);const f=parseDmy(v);if(!f){toast('Fecha inválida (dd/mm/aaaa)');t.value=dmy(x.fecha);return}x.fecha=f;save();render()},
   gpd:t=>{mesInfo(AG(),t.dataset.ym).pagos[+t.dataset.i].desc=t.value.trim();save()},
   gpm:t=>{mesInfo(AG(),t.dataset.ym).pagos[+t.dataset.i].monto=pnum(t.value);save();render()},
