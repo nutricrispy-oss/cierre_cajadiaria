@@ -241,11 +241,35 @@ th,td{padding:6px 9px}th{font-size:10.5px}
 .resbar .rb-res{background:var(--okbg)}.resbar .rb-res b{color:var(--ok);font-size:19px}
 .resbar.neg .rb-res{background:var(--badbg)}.resbar.neg .rb-res b{color:var(--bad)}
 @media(max-width:700px){.resbar{grid-template-columns:1fr 1fr}.resbar .rb-res{grid-column:1/-1;border-top:1px solid var(--line)}input,select,textarea{font-size:16px}}
+
+td .pd-in,td input.num,td input.money{min-height:26px!important;padding-top:2px!important;padding-bottom:2px!important}
+/* ---- más compacto ---- */
+html,body{font-size:13px;line-height:1.4}
+header{padding-top:5px;padding-bottom:5px}.brand img{width:28px;height:28px}header h1{font-size:15px}header h1 small{font-size:10.5px}
+.seg button{padding:4px 11px;min-height:30px;font-size:12.5px}.icobtn{width:32px;height:32px;border-radius:10px}.icobtn .ic{width:18px;height:18px}
+nav{padding:4px 10px}nav button{padding:5px 9px;min-height:30px;font-size:12.5px}
+#datebar{padding:8px 14px 6px;gap:6px}#datebar .btn.ico{width:32px}.dinput{font-size:14.5px}main{padding:0 14px 30px}
+.card{padding:10px 12px;margin-bottom:10px;border-radius:10px}.card h2{font-size:14px;margin:0 0 6px}.card h3{margin:10px 0 4px;font-size:10.5px}
+.kpis{gap:8px;margin-bottom:10px;grid-template-columns:repeat(auto-fill,minmax(165px,1fr))}.kpi{padding:8px 10px;border-radius:10px}.kpi::before{top:8px;bottom:8px}.kpi .l{font-size:10.5px}.kpi .v{font-size:17px}.kpi .s{font-size:11px}
+.sectitle{margin:12px 0 6px;font-size:10.5px}
+input,select,textarea{min-height:30px;padding:4px 9px;font-size:13px;border-radius:8px}td input,td select{min-height:27px;padding:3px 7px}input.money{width:125px}
+.btn{min-height:30px;padding:4px 11px;font-size:12.5px;border-radius:8px;gap:5px}.btn.sm{min-height:26px;padding:3px 9px;font-size:11.5px}.btn.x{width:26px;min-height:26px}
+.tabsmall button{min-height:28px;padding:4px 10px;font-size:12px}
+th,td{padding:4px 8px}th{font-size:10px}
+.lines .ln{padding:4px 0}.lines .ln.tot{font-size:14px;padding-top:6px}
+.grid3,.grid2{gap:10px}.row{gap:6px}.row label{font-size:11.5px;gap:2px}
+.alert{padding:6px 10px;font-size:12.5px;margin-bottom:8px}
+.resbar{margin-bottom:10px;border-radius:10px}.resbar>div{padding:7px 12px}.resbar b{font-size:15.5px}.resbar .rb-res b{font-size:17px}
+.cbar{padding:10px 12px}.cbt span{font-size:22px}input.money.big{font-size:18px;min-height:40px;padding:6px 12px}
+.clist .citem{padding:5px 6px}.citem .m{font-size:15px}
+.cta{padding:8px 10px;gap:4px}.cta-n{font-size:19px;padding:5px 8px}.ctagrid{gap:8px}
+.chip{padding:2px 2px 2px 10px;font-size:12px}
+@media(max-width:700px){input,select,textarea{font-size:16px}main{padding:0 10px 30px}}
 </style>
 </head>
 <body>
 <header>
-  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.46</small></h1></div>
+  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.47</small></h1></div>
   <div class="seg" id="agsel"></div>
   <div class="hsp"></div>
   <button class="icobtn" id="themebtn" data-a="theme" title="Modo claro / oscuro" aria-label="Cambiar entre modo claro y oscuro"></button>
@@ -764,7 +788,7 @@ function vDepositos(){
   const D=S.date,C=depCalc(D),d=C.d,secs=C.secs;
   let h=`<div class="sectitle">Depósitos del ${dowOf(D)} ${dmy(D)} · ambas agencias</div><div class="kpis">`+
     kpi('Total a depositar',gs(C.total))+kpi('Efectivo contado',gs(C.efe),secs.filter(x=>x.t.t).map(x=>esc(x.n)).join(' · ')||'Sin conteo')+
-    kpi(C.dif>0?'Falta efectivo':C.dif<0?'Efectivo de más':'Diferencia',gs(Math.abs(C.dif)),C.dif===0&&C.total?'Cuadra':'',C.dif===0?'pos':C.dif>0?'neg':'')+`</div>`+cuentasHtml();
+    kpi(C.dif>0?'Falta efectivo':C.dif<0?'Efectivo de más':'Diferencia',gs(Math.abs(C.dif)),C.dif===0&&C.total?'Cuadra':'',C.dif===0?'pos':C.dif>0?'neg':'')+`</div>`;
   // conteo
   const cell=(i,k)=>`<td><input class="num" style="width:62px" inputmode="numeric" data-c="dq" data-i="${secs[i].id}" data-k="${k}" value="${secs[i].c[k]||''}" placeholder="0"></td>`;
   const sumCnt=k=>secs.reduce((s,x)=>s+(x.c[k]||0),0);
@@ -793,6 +817,7 @@ function vDepositos(){
   // historial
   const ym=monthOf(D);const ds=Object.keys(DB.depositos).filter(x=>x.startsWith(ym)).sort();
   h+=`<div class="card"><h2>Depósitos de ${mesTxt(ym)}</h2><div class="tw"><table><thead><tr><th>Fecha</th><th>Villa Elisa</th><th>San Antonio</th><th>Otros</th><th>Total depósitos</th><th>Efectivo contado</th><th>Diferencia</th></tr></thead><tbody>${ds.map(x=>{const c=depCalc(x);return`<tr class="click ${x===D?'sel':''}" data-a="goto" data-d="${x}"><td>${dowOf(x).slice(0,3)} ${dmy(x)}</td><td>${fmt(c.VE.neto)}</td><td>${fmt(c.SA.neto)}</td><td>${fmt(c.total-c.VE.neto-c.SA.neto)}</td><td><b>${fmt(c.total)}</b></td><td>${fmt(c.efe)}</td><td class="${c.dif===0?'pos':'neg'}">${fmt(c.dif)}</td></tr>`}).join('')||'<tr><td colspan="7" class="empty">Sin depósitos guardados este mes</td></tr>'}</tbody></table></div></div>`;
+  h+=cuentasHtml();
   return h;
 }
 function syncBolt(D){const d=depOf(D);const ref=D+'|bolt';for(const k of['17','26'])DB.agencies[k].gastos=DB.agencies[k].gastos.filter(g=>g.depRef!==ref);
