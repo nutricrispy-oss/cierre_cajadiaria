@@ -269,7 +269,7 @@ th,td{padding:4px 8px}th{font-size:10px}
 </head>
 <body>
 <header>
-  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.49</small></h1></div>
+  <div class="brand"><img src="icon-192.png" alt="" width="38" height="38"><h1>CRz Caja Diaria<small>versión 1.50</small></h1></div>
   <div class="seg" id="agsel"></div>
   <div class="hsp"></div>
   <button class="icobtn" id="themebtn" data-a="theme" title="Modo claro / oscuro" aria-label="Cambiar entre modo claro y oscuro"></button>
@@ -823,7 +823,7 @@ function sdepAuto(code,D){const v=DB.agencies[code].ventas;const ds=Object.keys(
 const cntTot=c=>{let b=0,m=0;for(const d of BILL)b+=(c['b'+d]||0)*d;for(const d of MON)m+=(c['m'+d]||0)*d;return{b,m,t:b+m}};
 function pncDepLines(D){const out=[];for(const code of['17','26']){const ag=DB.agencies[code];for(const[ym,dp]of Object.entries(ag.pncDep||{}))if(dp.fecha===D)out.push({desc:`PNC ${mesTxt(ym)} · ${ag.name}`,monto:dp.monto||0,boleta:dp.nota||''})}return out}
 function depCalc(D){const d=depOf(D)||{counts:[{},{},{},{}],ve:{},sa:{},bolt:{},wb:{},corpos:{},ger:[],otros:[]};
-  const ag=k=>{const o=d[k==='17'?'ve':'sa']||{};const au=sdepAuto(k,D);const sd=o.sdep!=null&&o.sdep!==''?o.sdep:(au?au.m:0);const ta=trAgencia(k,D);const tr=ta.n?ta.t:(o.transf||0);return{o,au,sd,manual:o.sdep!=null&&o.sdep!=='',ta,tr,neto:sd-tr}};
+  const ag=k=>{const o=d[k==='17'?'ve':'sa']||{};const au=sdepAuto(k,D);const sd=o.sdep!=null&&o.sdep!==''?o.sdep:(au?au.m:0);const ta=trAgencia(k,D);const tm=+o.transf||0;const tr=ta.t+tm;return{tm,o,au,sd,manual:o.sdep!=null&&o.sdep!=='',ta,tr,neto:sd-tr}};
   const VE=ag('17'),SA=ag('26');const pnc=pncDepLines(D);
   const secs=DEP_SEC().map(({id,n})=>({id,n,c:(d.counts||[])[id]||{},t:cntTot((d.counts||[])[id]||{})}));const efe=secs.reduce((s,x)=>s+x.t.t,0);
   const total=VE.neto+SA.neto+(d.bolt.monto||0)+(d.wb.monto||0)+(d.corpos.monto||0)+sumL(d.ger)+sumL(d.otros)+sumL(pnc);
@@ -850,7 +850,7 @@ function vDepositos(){
    </tbody><tfoot><tr><td class="tl">TOTAL EFECTIVO</td>${secs.map(x=>`<td>${fmt(x.t.t)}</td>`).join('')}<td></td><td>${fmt(C.efe)}</td></tr></tfoot></table></div></div>`;
   // depósitos
   const bol=(path,v)=>`<input data-c="dv" data-f="${path}" value="${esc(v||'')}" placeholder="N° boleta" style="width:95px">`;
-  const agRow=(key,A,name)=>`<tr><td class="tl"><b>${name}</b><div class="note">${A.manual?'S. Depositar escrito a mano':A.au?`S. Depositar del ${dowOf(A.au.d).slice(0,3)} ${dm(A.au.d)}`:'Sin ventas cargadas'}</div></td><td>${money('dv',A.sd,`data-f="${key}.sdep"`)}</td><td>${A.ta.n?`<b class="click" data-a="tab" data-k="cobradores" title="Ver en Cobradores">${fmt(A.tr)}</b><div class="note">${A.ta.n} transf. de Cobradores</div>`:money('dv',A.o.transf,`data-f="${key}.transf"`)}</td><td><b>${fmt(A.neto)}</b></td><td>${bol(key+'.boleta',A.o.boleta)}</td><td></td></tr>`;
+  const agRow=(key,A,name)=>`<tr><td class="tl"><b>${name}</b><div class="note">${A.manual?'S. Depositar escrito a mano':A.au?`S. Depositar del ${dowOf(A.au.d).slice(0,3)} ${dm(A.au.d)}`:'Sin ventas cargadas'}</div></td><td>${money('dv',A.sd,`data-f="${key}.sdep"`)}</td><td><div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px"><span class="note">${A.ta.n?`<span class="click" data-a="tab" data-k="cobradores" title="Ver en Cobradores">Cobradores (${A.ta.n}): <b>${fmt(A.ta.t)}</b></span>`:'Cobradores: 0'}</span>${money('dv',A.o.transf,`data-f="${key}.transf" placeholder="+ manual" title="Transferencias cargadas a mano (se suman a las de Cobradores)"`)}${A.ta.n&&A.tm?`<span class="note">Total: <b>${fmt(A.tr)}</b></span>`:''}</div></td><td><b>${fmt(A.neto)}</b></td><td>${bol(key+'.boleta',A.o.boleta)}</td><td></td></tr>`;
   const one=(key,name,extra='')=>`<tr><td class="tl"><b>${name}</b>${extra}</td><td colspan="2"></td><td>${money('dv',d[key].monto,`data-f="${key}.monto"`)}</td><td>${bol(key+'.boleta',d[key].boleta)}</td><td></td></tr>`;
   const lst=(l,arr,withAg)=>(arr||[]).map((x,i)=>`<tr><td class="tl">${withAg?`<select data-c="dl" data-l="${l}" data-i="${i}" data-f="ag"><option value="17" ${x.ag==='17'?'selected':''}>Ag. 17 VE</option><option value="26" ${x.ag==='26'?'selected':''}>Ag. 26 SA</option></select>`:''} <input data-c="dl" data-l="${l}" data-i="${i}" data-f="desc" value="${esc(x.desc||'')}" placeholder="${withAg?'Concepto':'Descripción'}" style="width:${withAg?110:190}px"></td><td colspan="2"></td><td><input class="money" inputmode="numeric" data-c="dl" data-l="${l}" data-i="${i}" data-f="monto" value="${x.monto?fmt(x.monto):''}" placeholder="0"></td><td><input data-c="dl" data-l="${l}" data-i="${i}" data-f="boleta" value="${esc(x.boleta||'')}" placeholder="N° boleta" style="width:95px"></td><td><button class="btn x" data-a="dldel" data-l="${l}" data-i="${i}">${I('x')}</button></td></tr>`).join('');
   h+=`<div class="card depcard"><h2>Depósitos de hoy</h2><div class="tw"><table><thead><tr><th class="tl">Concepto</th><th>S. Depositar</th><th>− Transferencias</th><th>A depositar</th><th class="tl">Boleta</th><th></th></tr></thead><tbody>
